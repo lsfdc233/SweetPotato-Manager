@@ -60,7 +60,7 @@ internal sealed partial class PlayerProfileDialogs
 
             var plus = new FontIcon
             {
-                Glyph = "\uE710", FontSize = 34, Height = 124,
+                FontFamily = IconPack.Family, Glyph = "\uE710", FontSize = 34, Height = 124,
                 Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 47, 137, 236))
             };
             var create = TileButton("添加", plus, "PNG");

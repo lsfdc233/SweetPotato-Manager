@@ -66,7 +66,7 @@ public sealed partial class OverviewPage
             "启动后最小化管理器", _quickMinimize.IsOn ? "已开启" : "已关闭");
         panel.Children.Add(_quickMinimize);
 
-        var more = new Button { Content = "更多游戏设置  ›", HorizontalAlignment = HorizontalAlignment.Stretch };
+        var more = new Button { Content = Row(Label("更多游戏设置"), IconPack.Create("\uE76C", 12)), HorizontalAlignment = HorizontalAlignment.Stretch };
         more.Click += (_, _) => { _quickFlyout?.Hide(); AppServices.Navigate("settings"); };
         panel.Children.Add(more);
 

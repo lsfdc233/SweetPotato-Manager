@@ -14,7 +14,7 @@
                 <TextBlock Text="关于" Style="{StaticResource ListPageTitle}" VerticalAlignment="Center"/>
                 <Button Grid.Column="1" Style="{ThemeResource SubtleButtonStyle}" Click="OpenLicenseClicked">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon Glyph="&#xE8A5;" FontSize="15"/>
+                        <FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE8A5;" FontSize="15"/>
                         <TextBlock Text="查看许可证"/>
                     </StackPanel>
                 </Button>
@@ -44,7 +44,7 @@
                         <Button Grid.Column="2" Background="White" Foreground="#103B78" RequestedTheme="Light"
                                 FontWeight="SemiBold" VerticalAlignment="Center" Click="CheckUpdateClicked">
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon Glyph="&#xE72A;" FontSize="14"/>
+                                <FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE72C;" FontSize="14"/>
                                 <TextBlock Text="检查更新"/>
                             </StackPanel>
                         </Button>
@@ -88,7 +88,7 @@
                         BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
                     <StackPanel Spacing="8">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE946;" FontSize="16"/>
+                            <FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE946;" FontSize="16"/>
                             <TextBlock Text="版本信息" FontSize="16" FontWeight="SemiBold"/>
                         </StackPanel>
                         <TextBlock x:Name="BuildInfoText" Text="-" FontSize="12" TextWrapping="Wrap"
@@ -113,7 +113,7 @@
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
                 <StackPanel Spacing="10">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon Glyph="&#xE774;" FontSize="16"/>
+                        <FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xF101;" FontSize="16"/>
                         <TextBlock Text="SweetPotato 登录服务器" FontSize="16" FontWeight="SemiBold"/>
                     </StackPanel>
                     <Grid ColumnSpacing="14">
@@ -137,7 +137,7 @@
                             <Button HorizontalAlignment="Left" Click="SaveServerClicked"
                                     Style="{StaticResource AccentButtonStyle}">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon Glyph="&#xE72C;" FontSize="14"/>
+                                    <FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE72C;" FontSize="14"/>
                                     <TextBlock Text="保存并重新连接"/>
                                 </StackPanel>
                             </Button>

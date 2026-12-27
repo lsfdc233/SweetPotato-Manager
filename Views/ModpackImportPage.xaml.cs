@@ -451,12 +451,12 @@ public sealed partial class ModpackImportPage : Page
         var manifest = session.Manifest;
         var plan = session.Plan;
 
-        void Line(string text, double size = 11, double opacity = 0.72)
+        void Line(string text, double size = 11, double opacity = 0.72, bool matched = false)
         {
-            DetailHost.Children.Add(new TextBlock
-            {
-                Text = text, FontSize = size, Opacity = opacity, TextWrapping = TextWrapping.Wrap
-            });
+            var line = new TextBlock { FontSize = size, Opacity = opacity, TextWrapping = TextWrapping.Wrap };
+            if (matched) line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = "\uF107", FontFamily = IconPack.Family });
+            line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = text });
+            DetailHost.Children.Add(line);
         }
 
         var sha = manifest.SourceSha256.Length > 16 ? manifest.SourceSha256[..16] + "…" : manifest.SourceSha256;
@@ -515,7 +515,7 @@ public sealed partial class ModpackImportPage : Page
         {
             Line($"与本地一致、无需写入（{plan.Matched.Count}）", 12, 0.86);
             foreach (var match in plan.Matched.Take(40))
-                Line($"✓ {match.Path}" + (match.ReusedLocal ? "（复用本地内容，已写入缓存）" : "（已缓存）"), 11, 0.72);
+                Line($" {match.Path}" + (match.ReusedLocal ? "（复用本地内容，已写入缓存）" : "（已缓存）"), matched: true);
             if (plan.Matched.Count > 40) Line($"…另有 {plan.Matched.Count - 40} 项一致", 11, 0.65);
         }
         if (DetailHost.Children.Count == 0) Line("没有额外的清单信息。", 11, 0.65);

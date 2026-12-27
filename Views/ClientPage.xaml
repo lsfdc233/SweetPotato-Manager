@@ -30,7 +30,7 @@
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <FontIcon Glyph="{Binding Icon}" FontSize="21" Width="30"/>
+                            <FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="{Binding Icon}" FontSize="21" Width="30"/>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding Label}" FontSize="14" TextTrimming="CharacterEllipsis"/>
                                 <TextBlock Text="{Binding Caption}" Style="{StaticResource Hint}" MaxLines="2" TextTrimming="CharacterEllipsis"/>
@@ -198,7 +198,7 @@
                     </Grid.ColumnDefinitions>
                     <ContentPresenter x:Name="DetailIdentity" ContentTemplate="{StaticResource SummaryRow}"/>
                     <Button Grid.Column="1" x:Name="CloseDetails" Click="ClosePane" Style="{StaticResource Quiet}" AutomationProperties.Name="关闭详情">
-                        <FontIcon Glyph="&#xE711;" FontSize="14"/>
+                        <FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE711;" FontSize="14"/>
                     </Button>
                 </Grid>
                 <Grid Grid.Row="1" ColumnSpacing="3"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="1.45*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -237,7 +237,9 @@
                         <Button Grid.Column="2" Content="详情与设置" Click="ManagerDetails" VerticalAlignment="Center"/>
                     </Grid>
                 </Border>
-                <HyperlinkButton x:Name="BackButton" Content="← 返回更新和下载" Click="BackClicked" Visibility="Collapsed" Padding="0"/>
+                <HyperlinkButton x:Name="BackButton" Click="BackClicked" Visibility="Collapsed" Padding="0">
+                    <StackPanel Orientation="Horizontal" Spacing="5"><FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE72B;" FontSize="14"/><TextBlock x:Name="BackLabel" Text="返回更新和下载"/></StackPanel>
+                </HyperlinkButton>
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -312,13 +314,21 @@
                         <FontIcon Glyph="&#xE712;" FontSize="18"/>
                         <Button.Flyout>
                             <MenuFlyout>
-                                <MenuFlyoutItem x:Name="OverviewButton" Text="版本更新说明" Click="OverviewClicked" Icon="Document"/>
-                                <MenuFlyoutItem Text="操作日志" Click="LogClicked" Icon="List"/>
+                                <MenuFlyoutItem x:Name="OverviewButton" Text="版本更新说明" Click="OverviewClicked">
+                                    <MenuFlyoutItem.Icon><FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE8A5;" FontSize="16"/></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="操作日志" Click="LogClicked">
+                                    <MenuFlyoutItem.Icon><FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xF10D;" FontSize="16"/></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
                                 <MenuFlyoutSeparator/>
                                 <MenuFlyoutItem x:Name="HistoryMenu" Text="历史与恢复" Click="HistoryClicked" Icon="Clock"/>
-                                <MenuFlyoutItem x:Name="RulesMenu" Text="忽略管理…" Click="RulesClicked" Icon="BlockContact"/>
+                                <MenuFlyoutItem x:Name="RulesMenu" Text="忽略管理…" Click="RulesClicked">
+                                    <MenuFlyoutItem.Icon><FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xED1A;" FontSize="16"/></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
                                 <MenuFlyoutSeparator/>
-                                <MenuFlyoutItem x:Name="RepairMenu" Text="检查文件完整性…" Click="RepairClicked" Icon="Repair"/>
+                                <MenuFlyoutItem x:Name="RepairMenu" Text="检查文件完整性…" Click="RepairClicked">
+                                    <MenuFlyoutItem.Icon><FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE90F;" FontSize="16"/></MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
                             </MenuFlyout>
                         </Button.Flyout>
                     </Button>

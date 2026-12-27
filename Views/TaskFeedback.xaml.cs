@@ -62,15 +62,16 @@ internal static class ListLayout
         summary.Inlines.Clear();
         summary.Visibility = filters.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         label.Text = filters.Count == 0 ? "筛选" : $"筛选 {filters.Count}";
-        void Link(string text, Action action)
+        void Link(string text, Action action, bool removable = false)
         {
             if (summary.Inlines.Count > 0) summary.Inlines.Add(new Run { Text = "     " });
             var link = new Hyperlink { UnderlineStyle = UnderlineStyle.None };
             link.Inlines.Add(new Run { Text = text });
+            if (removable) link.Inlines.Add(new Run { Text = "\uE711", FontFamily = IconPack.Family, FontSize = 12 });
             link.Click += (_, _) => action();
             summary.Inlines.Add(link);
         }
-        foreach (var filter in filters) Link(filter.Text + " ×", filter.Clear);
+        foreach (var filter in filters) Link(filter.Text + " ", filter.Clear, removable: true);
         if (filters.Count > 1) Link("清除筛选", clear);
     }
 }

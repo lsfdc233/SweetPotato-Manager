@@ -41,7 +41,9 @@
                 <SelectorBarItem x:Name="ModTab" Text="Mod 配置"/>
             </SelectorBar>
             <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-                <Button x:Name="CommonJump" Content="常用选项 ↓" Click="CommonClicked" Style="{ThemeResource SubtleButtonStyle}"/>
+                <Button x:Name="CommonJump" Click="CommonClicked" Style="{ThemeResource SubtleButtonStyle}">
+                    <StackPanel Orientation="Horizontal" Spacing="5"><TextBlock Text="常用选项"/><FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xF108;" FontSize="14"/></StackPanel>
+                </Button>
                 <Button x:Name="SaveCommon" Visibility="Collapsed" Style="{StaticResource AccentButtonStyle}" Click="Save_Click"/>
             </StackPanel>
         </Grid>
@@ -106,7 +108,7 @@
                             <Button x:Name="RescanButton" Grid.Column="1" Click="Rescan_Click" VerticalAlignment="Top"
                                     Style="{ThemeResource SubtleButtonStyle}" Padding="8,4" ToolTipService.ToolTip="重新扫描 mods、语言文件与 config 目录">
                                 <StackPanel Orientation="Horizontal" Spacing="4">
-                                    <FontIcon Glyph="&#xE72C;" FontSize="12"/>
+                                    <FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE72C;" FontSize="12"/>
                                     <TextBlock Text="重新扫描" FontSize="12"/>
                                 </StackPanel>
                             </Button>
@@ -116,7 +118,7 @@
                     <!-- 右：配置编辑器 -->
                     <Grid x:Name="EditorPanel" Grid.Column="1">
                         <StackPanel x:Name="NoSelectionState" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
-                            <FontIcon Glyph="&#xE70F;" FontSize="34" Foreground="{ThemeResource TextFillColorTertiaryBrush}"/>
+                            <FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE70F;" FontSize="34" Foreground="{ThemeResource TextFillColorTertiaryBrush}"/>
                             <TextBlock x:Name="EmptyHeading" Text="选择左侧 Mod，或搜索字段直达" FontSize="15"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center"/>
                             <TextBlock x:Name="EmptyDetails" Text="支持 TOML、JSON/JSON5/JSONC、options.txt 与旧式键值配置。"
@@ -138,8 +140,18 @@
                                     <TextBlock x:Name="OwnerCaptionText" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis"/>
                                 </StackPanel>
                                 <StackPanel x:Name="EditorActions" Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                    <Button x:Name="AllFields" Content="全部字段 ›" Click="AllFieldsClicked"/>
-                                    <Button x:Name="DirectoryBack" Content="‹ 目录" Visibility="Collapsed" Click="DirectoryBackClicked"/>
+                                    <Button x:Name="AllFields" Click="AllFieldsClicked">
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <TextBlock Text="全部字段"/>
+                                            <FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE76C;" FontSize="13"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="DirectoryBack" Visibility="Collapsed" Click="DirectoryBackClicked">
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE76B;" FontSize="13"/>
+                                            <TextBlock Text="目录"/>
+                                        </StackPanel>
+                                    </Button>
                                     <Button x:Name="ReloadButton" Content="重新读取" Click="Reload_Click"/>
                                     <Button x:Name="SaveButton" Content="保存配置" Style="{StaticResource AccentButtonStyle}" Click="Save_Click"/>
                                     <Button AutomationProperties.Name="配置文件操作" ToolTipService.ToolTip="更多操作">

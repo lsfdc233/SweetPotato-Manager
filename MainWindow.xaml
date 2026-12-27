@@ -23,8 +23,10 @@
                 <TextBlock x:Name="BrandName" Text="神秘红薯管理器" FontSize="14" VerticalAlignment="Center"/>
             </StackPanel>
             <AutoSuggestBox x:Name="WindowSearch" Width="460" VerticalAlignment="Center" HorizontalAlignment="Center"
-                            QueryIcon="Find" UpdateTextOnSelect="False" PlaceholderText="搜索管理器功能"
-                            TextChanged="SearchEdited" QuerySubmitted="SearchSubmitted" PreviewKeyDown="SearchKeyDown"/>
+                            UpdateTextOnSelect="False" PlaceholderText="搜索管理器功能"
+                            TextChanged="SearchEdited" QuerySubmitted="SearchSubmitted" PreviewKeyDown="SearchKeyDown">
+                <AutoSuggestBox.QueryIcon><FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE721;" FontSize="16"/></AutoSuggestBox.QueryIcon>
+            </AutoSuggestBox>
         </Grid>
         <NavigationView Grid.Row="1" IsTitleBarAutoPaddingEnabled="False"
             x:Name="NavView"
@@ -40,25 +42,25 @@
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xE80F;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem Content="更新和下载" Tag="client">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE895;"/></NavigationViewItem.Icon>
+                    <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE895;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem Content="历史与恢复" Tag="history">
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xE81C;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem Content="游戏设置" Tag="settings">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE713;"/></NavigationViewItem.Icon>
+                    <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE713;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem Content="内容与存档" Tag="content">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE8B7;"/></NavigationViewItem.Icon>
+                    <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE8B7;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem Content="安装" Tag="install" Visibility="Collapsed">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE896;"/></NavigationViewItem.Icon>
+                    <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE896;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem Content="工具" Tag="tools">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE90F;"/></NavigationViewItem.Icon>
+                    <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xF102;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem Content="关于" Tag="about">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE946;"/></NavigationViewItem.Icon>
+                    <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE946;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.MenuItems>
 

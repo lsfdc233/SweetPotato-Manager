@@ -50,7 +50,7 @@ public sealed class ComponentGroup(string name, UpdateItem[] items, bool expande
     public string Icon => Name switch
     {
         "推荐更新" => "\uEA18", "可能关联" => "\uE71B", "玩家自装" => "\uE77B",
-        "已忽略" => "\uED1A", "需要确认" => "\uE946", "恢复" => "\uE81C",
+        "已忽略" => "\uED1A", "需要确认" => "\uE946", "恢复" => "\uE777",
         _ => "\uE8A9"
     };
     public string Caption => Name switch

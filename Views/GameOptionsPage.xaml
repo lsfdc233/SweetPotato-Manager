@@ -9,7 +9,7 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
-                <FontIcon Glyph="{Binding Glyph}" FontSize="16" VerticalAlignment="Center"/>
+                <FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="{Binding Glyph}" FontSize="16" VerticalAlignment="Center"/>
                 <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="14" VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis"/>
             </Grid>

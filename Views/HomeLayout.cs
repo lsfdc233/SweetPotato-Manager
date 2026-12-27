@@ -10,11 +10,11 @@ public sealed partial class OverviewPage
 {
     private static readonly Dictionary<string, (string Title, string Icon)> Names = new()
     {
-        ["server"] = ("服务器状态", "\uE774"),
+        ["server"] = ("服务器状态", "\uF101"),
         ["updates"] = ("最近更新", "\uE895"),
         ["quick"] = ("快捷访问", "\uE718"),
         ["tasks"] = ("冒险计划", "\uE9D5"),
-        ["backup"] = ("备份与恢复", "\uE81C"),
+        ["backup"] = ("备份与恢复", "\uE777"),
         ["version"] = ("版本信息", "\uE946")
     };
     private string? _drag;
@@ -88,7 +88,7 @@ public sealed partial class OverviewPage
             var button = Btn(added ? "已添加" : "添加", () => { _home.Tiles.Add(tile); dialog.Hide(); DrawTiles(); });
             button.IsEnabled = !added;
             var (text, icon) = Names[tile.Key];
-            choices.Children.Add(Pair(Row(new FontIcon { Glyph = icon, FontSize = 16 }, Label(text)), button));
+            choices.Children.Add(Pair(Row(IconPack.Create(icon, 16), Label(text)), button));
         }
         await dialog.ShowAsync();
     }
@@ -189,7 +189,7 @@ public sealed partial class OverviewPage
         var label = Label(title, small ? 13 : 15, true);
         FrameworkElement heading = small ? label : Row(new FontIcon
         {
-            Glyph = glyph,
+            FontFamily = IconPack.Family, Glyph = glyph,
             FontSize = 16,
             Foreground = ActualTheme == ElementTheme.Dark ? Color(0x83c4ff) : Color(0x075fb8)
         }, label);

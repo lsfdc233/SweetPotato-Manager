@@ -9,7 +9,9 @@
             <RowDefinition Height="Auto"/><RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         <StackPanel Spacing="5">
-            <HyperlinkButton x:Name="Previous" Content="← 返回原位置" Click="PreviousClicked" Padding="0" Visibility="Collapsed"/>
+            <HyperlinkButton x:Name="Previous" Click="PreviousClicked" Padding="0" Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal" Spacing="5"><FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE72B;" FontSize="14"/><TextBlock Text="返回原位置"/></StackPanel>
+                </HyperlinkButton>
             <Grid ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
@@ -17,7 +19,7 @@
                 <TextBlock Text="历史与恢复" Style="{StaticResource ListPageTitle}"/>
                 <Button x:Name="RefreshButton" Grid.Column="1" Click="RefreshClicked" Style="{StaticResource ListTool}"
                         AutomationProperties.Name="刷新记录" ToolTipService.ToolTip="刷新记录">
-                    <FontIcon Glyph="&#xE72C;" FontSize="16"/>
+                    <FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE72C;" FontSize="16"/>
                 </Button>
                 <Button x:Name="BackupButton" Grid.Column="2" Content="创建备份" Click="BackupClicked" Style="{StaticResource AccentButtonStyle}"/>
             </Grid>

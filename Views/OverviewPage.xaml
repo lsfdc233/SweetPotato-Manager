@@ -22,14 +22,14 @@
                 <TextBlock Text="首页" Style="{StaticResource ListPageTitle}" VerticalAlignment="Center"/>
                 <Button x:Name="Replay" Grid.Column="1" Click="ReplayClicked" Style="{ThemeResource SubtleButtonStyle}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon Glyph="&#xE72C;" FontSize="15"/>
+                        <FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE72C;" FontSize="15"/>
                         <TextBlock Text="重播欢迎"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="Appearance" Grid.Column="2" Click="EditCard"
                         ToolTipService.ToolTip="编辑启动卡片与欢迎页">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon Glyph="&#xE70F;" FontSize="15"/>
+                        <FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE70F;" FontSize="15"/>
                         <TextBlock Text="编辑卡片"/>
                     </StackPanel>
                 </Button>
@@ -102,7 +102,7 @@
                                         BorderThickness="0" MinHeight="44" Width="196" Padding="14,0,8,0" FontWeight="SemiBold"
                                         Click="PlayClicked" AutomationProperties.Name="游戏启动">
                                     <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-                                        <FontIcon x:Name="PlayIcon" Glyph="&#xE768;" FontSize="16"/>
+                                        <FontIcon FontFamily="{StaticResource ManagerIcons}" x:Name="PlayIcon" Glyph="&#xE768;" FontSize="16"/>
                                         <TextBlock x:Name="PlayText" MaxWidth="145" TextTrimming="CharacterEllipsis" Text="开始游戏" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
@@ -117,7 +117,7 @@
                                         <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#103B78"/>
                                         <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#103B78"/>
                                     </Button.Resources>
-                                    <FontIcon Glyph="&#xE713;" FontSize="17"/>
+                                    <FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE713;" FontSize="17"/>
                                 </Button>
                             </Grid>
                         </Border>
@@ -131,7 +131,7 @@
                                 <Button x:Name="DayList" Style="{ThemeResource SubtleButtonStyle}" Padding="2,4" Click="DaysClicked">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                         <TextBlock Text="最近 30 天" FontWeight="SemiBold"/>
-                                        <FontIcon Glyph="&#xE76C;" FontSize="11"/>
+                                        <FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE76C;" FontSize="11"/>
                                     </StackPanel>
                                 </Button>
                                 <ComboBox x:Name="Mode" HorizontalAlignment="Right" MinWidth="116" FontSize="13"

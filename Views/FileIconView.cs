@@ -102,7 +102,7 @@ public sealed class FileIconView : Grid
     {
         var (glyph, description) = request.Symbol;
         var java = description == "Java";
-        _symbol.Glyph = glyph;
+        IconPack.Set(_symbol, glyph);
         _symbol.Visibility = java ? Visibility.Collapsed : Visibility.Visible;
         _java.Visibility = java ? Visibility.Visible : Visibility.Collapsed;
         AutomationProperties.SetName(this, description);

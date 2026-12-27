@@ -134,7 +134,7 @@ public sealed partial class OverviewPage : Page
         if (glyph.Length == 0) button.Content = label;
         else
         {
-            var icon = new FontIcon { Glyph = glyph, FontSize = 15 };
+            var icon = IconPack.Create(glyph, 15);
             button.Content = label.Length == 0 ? icon : Row(icon, Label(label, 13));
         }
         if (hint != null) Hint(button, hint);
@@ -234,7 +234,7 @@ public sealed partial class OverviewPage : Page
         GameProgress.IsIndeterminate = _context.StartingGame && _context.LaunchProgressPercent == null;
         GameProgress.Value = _context.LaunchProgressPercent ?? 0;
         Profile.IsEnabled = !_context.SessionActive && !state.Busy;
-        PlayIcon.Glyph = icon;
+        IconPack.Set(PlayIcon, icon);
         Play.IsEnabled = _context.StartingGame ? _context.Phase != GameRunPhase.Cancelling : !state.Busy && !_loadingVersion;
         GearButton.IsEnabled = !_context.StartingGame && !Running && !state.Busy;
         SessionDetails.Visibility = _context.GameStartedAt.HasValue ? Visibility.Visible : Visibility.Collapsed;

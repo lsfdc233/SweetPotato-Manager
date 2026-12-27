@@ -83,7 +83,7 @@ internal sealed partial class PlayerProfileDialogs(XamlRoot root, ManagerContext
             list.Children.Add(row);
         }
 
-        var add = ActionButton("新建档案", "\uE710");
+        var add = ActionButton("新建档案", "\uF103");
         add.Click += (_, _) => Choose(CreateAsync);
         body.Children.Add(add);
         var dismissed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -147,7 +147,7 @@ internal sealed partial class PlayerProfileDialogs(XamlRoot root, ManagerContext
         {
             panel.Children.Add(Note("账号"));
             Option("修改密码", "\uE72E", () => OpenSiteAsync(Accounts.GetPasswordManagementUrl()));
-            Option("修改玩家名", "\uE70F", RenameAsync);
+            Option("修改玩家名", "\uF104", RenameAsync);
             Option("刷新玩家名", "\uE72C", () => WorkingAsync("刷新玩家名", Accounts.RefreshNameAsync));
             panel.Children.Add(Note("外观"));
         }
@@ -240,7 +240,7 @@ internal sealed partial class PlayerProfileDialogs(XamlRoot root, ManagerContext
 
     private static Button IconButton(string label, string glyph, bool danger = false)
     {
-        var icon = new FontIcon { Glyph = glyph, FontSize = 15 };
+        var icon = IconPack.Create(glyph, 15);
         if (danger) icon.Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
         var button = QuietButton(label, icon);
         ToolTipService.SetToolTip(button, label);
@@ -250,7 +250,7 @@ internal sealed partial class PlayerProfileDialogs(XamlRoot root, ManagerContext
     private static Button ActionButton(string text, string glyph)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
-        row.Children.Add(new FontIcon { Glyph = glyph, FontSize = 16 });
+        row.Children.Add(IconPack.Create(glyph, 16));
         row.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center });
         var button = new Button
         {

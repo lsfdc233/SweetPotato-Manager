@@ -15,7 +15,7 @@
                 </StackPanel>
                 <Button Grid.Column="1" Click="CheckUpdateClicked" Style="{ThemeResource SubtleButtonStyle}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon Glyph="&#xE72A;" FontSize="15"/>
+                        <FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE72A;" FontSize="15"/>
                         <TextBlock Text="打开更新和下载"/>
                     </StackPanel>
                 </Button>
@@ -31,7 +31,7 @@
                     <Rectangle IsHitTestVisible="False" Fill="#9F061836"/>
                     <StackPanel Padding="24,20" Spacing="6">
                         <StackPanel Orientation="Horizontal" Spacing="10">
-                            <FontIcon Glyph="&#xE896;" FontSize="20" Foreground="White"/>
+                            <FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE896;" FontSize="20" Foreground="White"/>
                             <TextBlock Text="安装整合包" FontSize="24" FontWeight="SemiBold" Foreground="White"/>
                         </StackPanel>
                     </StackPanel>
@@ -48,7 +48,7 @@
                         BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
                     <StackPanel Spacing="10">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE8B7;" FontSize="16"/>
+                            <FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE8B7;" FontSize="16"/>
                             <TextBlock Text="安装位置" FontSize="16" FontWeight="SemiBold"/>
                         </StackPanel>
                         <Grid ColumnSpacing="8">
@@ -65,7 +65,7 @@
                         <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
                             <Button x:Name="InstallButton" Style="{StaticResource AccentButtonStyle}" Click="InstallClicked">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon Glyph="&#xE896;" FontSize="14"/>
+                                    <FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE896;" FontSize="14"/>
                                     <TextBlock x:Name="InstallButtonLabel" Text="开始安装"/>
                                 </StackPanel>
                             </Button>
@@ -79,7 +79,7 @@
                         BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
                     <StackPanel Spacing="10">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE7B8;" FontSize="16"/>
+                            <FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE7B8;" FontSize="16"/>
                             <TextBlock Text="当前整合包" FontSize="16" FontWeight="SemiBold"/>
                         </StackPanel>
                         <TextBlock x:Name="CurrentClientText" Text="读取中..." FontSize="14"
@@ -115,7 +115,7 @@
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
                 <StackPanel Spacing="8">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon Glyph="&#xE9D9;" FontSize="16"/>
+                        <FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE9F9;" FontSize="16"/>
                         <TextBlock Text="安装日志" FontSize="16" FontWeight="SemiBold"/>
                     </StackPanel>
                     <TextBlock x:Name="LogText" Text="等待操作..." FontFamily="Cascadia Mono" FontSize="12"

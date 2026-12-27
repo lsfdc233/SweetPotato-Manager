@@ -52,7 +52,9 @@ SweetPotatoClient 的 Windows 原生 Manager，WinUI 3 / C#/.NET。
 
 `maintenance` 与 `wiki` 为可选项。维护中的服务器不能从首页进入。配置 HTTPS Wiki 后，可在「快捷访问」中勾选「服务器 Wiki」并选择要打开的地址。
 
-## 文件图标
+## 界面与文件图标
+
+管理器从 `Assets/IconPacks/Default` 选用语义匹配的图标，保留没有对应图形的系统图标。单色图标随 WinUI 主题着色，修改 SVG 或 `Views/IconPack.cs` 的映射后执行 `uv run build-icons.py` 重建字体。普通构建直接使用已提交的 `Default.ttf`。
 
 「内容与存档」与「更新和下载」按 JAR 内声明识别模组，在文件名下展示 Minecraft 版本范围、加载器和模组版本。普通 JAR 使用 Java 图标，图片和视频尝试读取 Windows 缩略图。优先读取包内标志，缺图时按可见项查询 Modrinth 并缓存 14 天。查询只发送文件 SHA-1 或公开项目标识。待更新的 JAR 和媒体可从默认整合包仓库按提交预览，每个文件最多 24 MiB，校验 Git 对象后再使用。关闭「关于 → 本地缺少图标时从 Modrinth 获取」后仅使用本地图标与内置类型图标。
 

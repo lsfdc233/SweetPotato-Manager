@@ -30,14 +30,14 @@ public sealed partial class ClientPage
             Subtitle.Text = "正在核对本地文件…";
             Empty.Text = "";
             ResetResults.Visibility = CheckButton.Visibility = Visibility.Collapsed;
-            BackButton.Content = "← 返回历史与恢复";
+            BackLabel.Text = "返回历史与恢复";
             BackButton.Visibility = Visibility.Visible;
             await PreviewAsync(entry, null);
         }
         else if (_fromHistory)
         {
             _fromHistory = false;
-            BackButton.Content = "← 返回更新和下载";
+            BackLabel.Text = "返回更新和下载";
             if (_returnTo != null) await ReturnToUpdatesAsync();
             else if (_plan == null) await Scan(false);
         }

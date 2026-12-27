@@ -70,7 +70,15 @@ public sealed partial class ClientPage
         var menu = new MenuFlyout();
         void Add(string label, Symbol icon, RoutedEventHandler onClick)
         {
-            var entry = new MenuFlyoutItem { Text = label, Icon = new SymbolIcon(icon) };
+            var entry = new MenuFlyoutItem { Text = label, Icon = icon switch
+            {
+                Symbol.View => IconPack.Create("\uF106", 16),
+                Symbol.Document => IconPack.Create("\uE8A5", 16),
+                Symbol.List => IconPack.Create("\uF10D", 16),
+                Symbol.Accept => IconPack.Create("\uF107", 16),
+                Symbol.Undo => IconPack.Create("\uE777", 16),
+                _ => new SymbolIcon(icon)
+            } };
             entry.Click += onClick;
             menu.Items.Add(entry);
         }
@@ -87,7 +95,7 @@ public sealed partial class ClientPage
             if (row.Ignore != "") Add("取消忽略", Symbol.Undo, async (_, _) => await RememberAsync(row, "", button));
             else
             {
-                var ignore = new MenuFlyoutSubItem { Text = $"忽略此项的{row.Action}操作", Icon = new SymbolIcon(Symbol.BlockContact) };
+                var ignore = new MenuFlyoutSubItem { Text = $"忽略此项的{row.Action}操作", Icon = IconPack.Create("\uED1A", 16) };
                 var once = new MenuFlyoutItem { Text = "仅本次发布" };
                 once.Click += async (_, _) => await RememberAsync(row, plan.Target, button);
                 var always = new MenuFlyoutItem { Text = "持续忽略…" };

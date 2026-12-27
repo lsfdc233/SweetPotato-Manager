@@ -17,14 +17,14 @@ public sealed partial class OverviewPage
         ["光影包"] = ("\uE706", "shaderpacks"),
         ["资源包"] = ("\uE7B8", "resourcepacks"),
         ["本地存档"] = ("\uE74E", "saves"),
-        ["崩溃报告"] = ("\uE9D9", "crash-reports"),
+        ["崩溃报告"] = ("\uF105", "crash-reports"),
         ["游戏日志"] = ("\uE9F9", "logs")
     };
     private static string Symbol(string label) => Links.TryGetValue(label, out var entry) ? entry.Glyph : label switch
     {
-        "服务器 Wiki" => "\uE774",
+        "服务器 Wiki" => "\uF10A",
         "进入存档" or "最近存档" => "\uE8B7",
-        "最近服务器" => "\uE774",
+        "最近服务器" => "\uF101",
         "启动设置" => "\uE713",
         "历史与恢复" => "\uE81C",
         "备份配置" => "\uE8F1",
@@ -145,7 +145,7 @@ public sealed partial class OverviewPage
                 var progress = $"{_home.Tasks.Count(t => t.Done)} / {_home.Tasks.Count}";
                 if (tile.Columns == 1) return Btn("", AllTasks, "\uE712", true, "全部计划");
                 var menu = Btn("", AllTasks, subtle: true, hint: "全部计划");
-                menu.Content = Row(Label(progress, 12), new FontIcon { Glyph = "\uE76C", FontSize = 11 });
+                menu.Content = Row(Label(progress, 12), IconPack.Create("\uE76C", 11));
                 var group = new ContentControl { Content = Row(menu, Btn("", AddTask, "\uE710", true, "添加计划")) };
                 return group;
             default: return null;
@@ -164,7 +164,7 @@ public sealed partial class OverviewPage
             btn.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             btn.HorizontalAlignment = HorizontalAlignment.Stretch;
             btn.Padding = new Thickness(2);
-            btn.Content = new StackPanel { Spacing = 5, Children = { Label(title, small ? 17 : 20, true), Caption(text + "  ›") } };
+            btn.Content = new StackPanel { Spacing = 5, Children = { Label(title, small ? 17 : 20, true), Pair(Caption(text), IconPack.Create("\uE76C", 12)) } };
             Hint(btn, title + " · " + text);
             return btn;
         }
@@ -264,7 +264,7 @@ public sealed partial class OverviewPage
                 Width = 36,
                 Height = 36,
                 Background = Color(server.Maintenance ? 0x526178U : Array.IndexOf(_servers, server) % 2 == 0 ? 0x2665a9U : 0x19726fU),
-                Child = new FontIcon { Glyph = "\uE774", Foreground = Color(0xffffff), FontSize = 18 }
+                Child = new FontIcon { FontFamily = IconPack.Family, Glyph = "\uF101", Foreground = Color(0xffffff), FontSize = 18 }
             };
             var grid = new Grid { ColumnSpacing = 10 };
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); grid.ColumnDefinitions.Add(new());
@@ -319,12 +319,12 @@ public sealed partial class OverviewPage
                 btn.BorderThickness = new Thickness(0);
                 btn.CornerRadius = new CornerRadius(8);
             }
+            var shortcut = IconPack.Create(add ? "\uE710" : more ? "\uE712" : Symbol(label), tile.Rows == 1 ? 16 : 21);
+            shortcut.Foreground = ActualTheme == ElementTheme.Dark ? Color(0x83c4ff) : Color(0x075fb8);
             btn.Content = new StackPanel
             {
                 Spacing = 2,
-                Children ={
-                new FontIcon{Glyph=add?"\uE710":more?"\uE712":Symbol(label),FontSize=tile.Rows==1?16:21,
-                Foreground=ActualTheme==ElementTheme.Dark?Color(0x83c4ff):Color(0x075fb8)},text}
+                Children = { shortcut, text }
             };
             if (add && i % columns != 0) Grid.SetColumnSpan(btn, columns - i % columns);
             Grid.SetColumn(btn, i % columns); Grid.SetRow(btn, i / columns); grid.Children.Add(btn);

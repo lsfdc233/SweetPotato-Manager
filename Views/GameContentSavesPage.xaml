@@ -11,7 +11,7 @@
                 </Grid.ColumnDefinitions>
                 <Grid Width="52" Height="52" VerticalAlignment="Center">
                     <Border CornerRadius="6" Background="{ThemeResource ControlAltFillColorSecondaryBrush}">
-                        <FontIcon Glyph="&#xE74E;" FontSize="20"/>
+                        <FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE74E;" FontSize="20"/>
                     </Border>
                     <Image Source="{Binding Icon}" Stretch="UniformToFill"/>
                 </Grid>
@@ -77,7 +77,7 @@
                       IsItemClickEnabled="False" AutomationProperties.Name="本地存档列表"/>
             <StackPanel x:Name="EmptyState" Visibility="Collapsed" VerticalAlignment="Center"
                         HorizontalAlignment="Center" Spacing="10" Padding="24">
-                <FontIcon Glyph="&#xE74E;" FontSize="36" Foreground="{ThemeResource TextFillColorTertiaryBrush}"/>
+                <FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE74E;" FontSize="36" Foreground="{ThemeResource TextFillColorTertiaryBrush}"/>
                 <TextBlock x:Name="EmptyTitle" FontSize="17" FontWeight="SemiBold" TextAlignment="Center"/>
                 <TextBlock x:Name="EmptyMessage" FontSize="12" TextAlignment="Center" TextWrapping="Wrap"
                            MaxWidth="480" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>

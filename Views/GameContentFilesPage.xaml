@@ -90,7 +90,7 @@
                       IsItemClickEnabled="False" AutomationProperties.Name="内容列表"/>
             <StackPanel x:Name="EmptyState" Visibility="Collapsed" VerticalAlignment="Center"
                         HorizontalAlignment="Center" Spacing="10" Padding="24">
-                <FontIcon x:Name="EmptyGlyph" Glyph="&#xE74C;" FontSize="36"
+                <FontIcon FontFamily="{StaticResource ManagerIcons}" x:Name="EmptyGlyph" Glyph="&#xE74C;" FontSize="36"
                           Foreground="{ThemeResource TextFillColorTertiaryBrush}"/>
                 <TextBlock x:Name="EmptyTitle" FontSize="17" FontWeight="SemiBold" TextAlignment="Center"/>
                 <TextBlock x:Name="EmptyMessage" FontSize="12" TextAlignment="Center" TextWrapping="Wrap"
