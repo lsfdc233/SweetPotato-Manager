@@ -15,17 +15,19 @@ public sealed record ComponentDetails(string Title, string Version, byte[]? Icon
             var info = FromName(item.Name, artifact);
             if (item.Desired != null && item.Desired.Blob != item.Local?.Blob)
                 item.Cached = UpdateStore.Verified(store.ObjectPath(item.Desired.Blob), item.Desired);
-            if (Planner.Mod(item.Name) && artifact != null)
+            if (artifact != null && UpdateStore.IsOid(artifact.Blob) && new IconRequest(item.Name, null).Kind != null)
             {
                 var path = item.Before != null && item.Local?.Blob == artifact.Blob
                     ? store.Resolve(item.Before) : store.ObjectPath(artifact.Blob);
-                info = ReadJar(path, info);
+                item.IconPath = File.Exists(path) || item.Before == null ? path : store.Resolve(item.Before);
+                if (Planner.Mod(item.Name)) info = ReadJar(path, info);
             }
             item.Info = info;
         }
         foreach (var item in plan.Items.Where(x => x.Kind == Change.Add && x.Counterpart != null))
         {
             var prior = item.Counterpart!.Info;
+            if (!File.Exists(item.IconPath)) item.IconPath = item.Counterpart.IconPath;
             item.Info = item.Info with { Icon = item.Info.Icon ?? prior.Icon,
                 Title = item.Desired?.DisplayName ?? prior.Title };
         }
@@ -59,7 +61,7 @@ public sealed record ComponentDetails(string Title, string Version, byte[]? Icon
         if (!File.Exists(path)) return fallback;
         try { return FromJar(path, fallback, readIcon); }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or
-            JsonException or InvalidOperationException or ArgumentException or RegexMatchTimeoutException)
+            JsonException or NotSupportedException or InvalidOperationException or ArgumentException or RegexMatchTimeoutException)
         {
             // Optional descriptors must never block recovery.
             return fallback;
@@ -73,14 +75,15 @@ public sealed record ComponentDetails(string Title, string Version, byte[]? Icon
         {
             if (zip.GetEntry(entry) is not { Length: > 0 and <= 262144 } file) return null;
             using var stream = file.Open();
-            using var reader = new StreamReader(stream);
-            return reader.ReadToEnd();
+            byte[] bytes = new byte[file.Length];
+            stream.ReadExactly(bytes);
+            return System.Text.Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF');
         }
         string? title = null, version = null, logo = null, id = null;
         if ((Text("META-INF/neoforge.mods.toml") ?? Text("META-INF/mods.toml")) is { } toml)
         {
             var block = toml.Split("[[mods]]", StringSplitOptions.None);
-            if (block.Length == 2)
+            if (block.Length >= 2)
             {
                 var section = block[1].Split("[[", 2)[0];
                 string? Value(string key)
@@ -89,10 +92,10 @@ public sealed record ComponentDetails(string Title, string Version, byte[]? Icon
                         RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
                     return match.Success ? match.Groups[1].Value : null;
                 }
-                id = Value("modId");
+                if (block.Length == 2) id = Value("modId");
                 title = Value("displayName");
                 version = Value("version");
-                logo = Value("logoFile");
+                logo = Value("logoFile") ?? Regex.Match(block[0], """(?m)^[ \t]*logoFile\s*=\s*["']([^"'\r\n]+)""").Groups[1].Value;
             }
         }
         else if (Text("fabric.mod.json") is { } json)
@@ -106,19 +109,15 @@ public sealed record ComponentDetails(string Title, string Version, byte[]? Icon
             {
                 if (image.ValueKind == JsonValueKind.String) logo = image.GetString();
                 else if (image.ValueKind == JsonValueKind.Object)
-                    logo = image.EnumerateObject().Select(x => x.Value.GetString()).FirstOrDefault();
+                    logo = image.EnumerateObject().Where(x => x.Value.ValueKind == JsonValueKind.String)
+                        .OrderBy(x => int.TryParse(x.Name, out var size) ? Math.Abs((long)size - 96) : long.MaxValue)
+                        .Select(x => x.Value.GetString()).FirstOrDefault();
             }
         }
         if (version?.Contains("${") == true)
             version = Text("META-INF/MANIFEST.MF")?.Split('\n')
                 .FirstOrDefault(x => x.StartsWith("Implementation-Version: "))?[24..].Trim();
-        byte[]? icon = null;
-        if (readIcon && logo != null && zip.GetEntry(logo.TrimStart('/')) is { Length: > 0 and <= 524288 } entry)
-        {
-            using var stream = entry.Open();
-            icon = new byte[entry.Length];
-            stream.ReadExactly(icon);
-        }
+        var icon = readIcon ? FileIcons.InArchive(zip, logo, id) : null;
         return new(string.IsNullOrWhiteSpace(title) ? fallback.Title : title,
             string.IsNullOrWhiteSpace(version) ? fallback.Version : version, icon, id);
     }

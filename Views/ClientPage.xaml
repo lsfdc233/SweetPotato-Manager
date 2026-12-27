@@ -54,11 +54,7 @@
                 </Grid.ColumnDefinitions>
                 <Border Width="44" Height="44" CornerRadius="5" Background="{ThemeResource LayerFillColorAltBrush}"
                         BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}">
-                    <Grid>
-                        <TextBlock Text="{Binding Initial}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   FontSize="20" FontWeight="SemiBold"/>
-                        <Image DataContextChanged="IconChanged" Stretch="Uniform" AutomationProperties.Name="{Binding Title}"/>
-                    </Grid>
+                    <local:FileIconView/>
                 </Border>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
                     <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{Binding Title}"/>

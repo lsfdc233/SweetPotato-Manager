@@ -15,6 +15,7 @@ public sealed class AppConfig
     public string Branch { get; set; } = "main";
     public bool AutoCheckManager { get; set; } = true;
     public bool AutoDownloadManager { get; set; } = true;
+    public bool OnlineProjectIcons { get; set; } = true;
     public bool PreviewManager { get; set; }
     public bool DeveloperMode { get; set; }
     public string LaunchVersion { get; set; } = "";

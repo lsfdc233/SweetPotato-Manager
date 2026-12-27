@@ -1,40 +1,12 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media.Imaging;
 using SweetPotatoManager.Services;
 using SweetPotatoManager.Services.Updates;
-using Windows.Storage.Streams;
 
 namespace SweetPotatoManager.Views;
 
 public sealed partial class ClientPage
 {
-    private async void IconChanged(FrameworkElement sender, DataContextChangedEventArgs args)
-    {
-        if (sender is not Image image) return;
-        image.Source = null;
-        var initial = (image.Parent as Grid)?.Children.OfType<TextBlock>().FirstOrDefault();
-        if (initial != null) initial.Visibility = Visibility.Visible;
-        if (args.NewValue is not UpdateItem item || item.Info.Icon is not { Length: > 0 } bytes) return;
-        try
-        {
-            using var stream = new InMemoryRandomAccessStream();
-            using (var writer = new DataWriter(stream))
-            {
-                writer.WriteBytes(bytes);
-                await writer.StoreAsync();
-                writer.DetachStream();
-            }
-            stream.Seek(0);
-            var bitmap = new BitmapImage { DecodePixelWidth = 80 };
-            await bitmap.SetSourceAsync(stream);
-            if (image.DataContext != item) return;
-            image.Source = bitmap;
-            if (initial != null) initial.Visibility = Visibility.Collapsed;
-        }
-        catch (Exception) { /* Keep the initial when the optional logo cannot be decoded. */ }
-    }
-
     private static TextBlock Paragraph(string text, int size = 14) => new()
     {
         Text = text, TextWrapping = TextWrapping.Wrap, FontSize = size, IsTextSelectionEnabled = true

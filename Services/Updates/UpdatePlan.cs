@@ -37,6 +37,7 @@ public sealed class UpdateItem : System.ComponentModel.INotifyPropertyChanged
         }
     }
     public List<GitNote> Notes { get; } = [];
+    internal string? IconPath { get; set; }
     private ComponentDetails? _info;
     public ComponentDetails Info
     {

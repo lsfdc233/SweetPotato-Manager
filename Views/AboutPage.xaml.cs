@@ -25,6 +25,7 @@ public sealed partial class AboutPage : Page
             $"客户端：{(string.IsNullOrWhiteSpace(_context.State.ClientPath) ? "未设置" : _context.State.ClientPath)}\n" +
             $"开发人员模式：{(ConfigStore.Current.DeveloperMode ? "已启用" : "未启用")}\n" +
             $"服务器：{ServerLinkService.DisplayUrl(ConfigStore.Current.ServerAddress, ConfigStore.Current.ServerTls)}";
+        ProjectIconsBox.IsChecked = ConfigStore.Current.OnlineProjectIcons;
         _loadingServerSettings = true;
         ServerAddressBox.Text = ConfigStore.Current.ServerAddress;
         ServerTlsBox.IsChecked = ConfigStore.Current.ServerTls;
@@ -33,6 +34,16 @@ public sealed partial class AboutPage : Page
         if (!string.IsNullOrWhiteSpace(_context.State.Manager.LatestTag))
         {
             UpdateInfoText.Text = $"当前 {AppInfo.Version} · 云端 {_context.State.Manager.LatestTag}";
+        }
+    }
+
+    private async void ProjectIconsClicked(object sender, RoutedEventArgs e)
+    {
+        try { ConfigStore.Update(c => c.OnlineProjectIcons = ProjectIconsBox.IsChecked == true); }
+        catch (Exception ex)
+        {
+            ProjectIconsBox.IsChecked = ConfigStore.Current.OnlineProjectIcons;
+            await UiHelpers.ShowAsync(XamlRoot, "图标设置未保存", ex.Message);
         }
     }
 

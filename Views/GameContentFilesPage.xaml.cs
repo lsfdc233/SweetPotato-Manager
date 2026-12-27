@@ -154,7 +154,6 @@ public sealed partial class GameContentFilesPage : Page
         {
             Item = item,
             Title = item.DisplayName,
-            Glyph = GameContentText.KindGlyph(kind),
             StateLabel = item.IsEnabled ? "已启用" : "已禁用",
             ToggleLabel = item.IsEnabled ? "禁用" : "启用",
             Subtitle = (string.Equals(item.RawName, item.DisplayName, StringComparison.Ordinal) ? "" : item.RawName + " · ") +
@@ -342,6 +341,5 @@ public sealed class GameContentFileRow
     public string Subtitle { get; init; } = "";
     public string StateLabel { get; init; } = "";
     public string ToggleLabel { get; init; } = "";
-    public string Glyph { get; init; } = "";
     public bool CanModify { get; init; }
 }
