@@ -669,6 +669,7 @@ public sealed partial class MainWindow : Window
             "content" => typeof(GameOptionsPage),
             "launch" => typeof(GameSettingsPage),
             "install" => typeof(GameSettingsPage),
+            "crash" => typeof(CrashPage),
             "tools" => typeof(ToolsPage),
             "about" => typeof(AboutPage),
             _ => typeof(OverviewPage),

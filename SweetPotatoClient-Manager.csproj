@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Other Projects\**;错误报告\**</DefaultItemExcludes>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
@@ -19,10 +20,10 @@
     <LangVersion>latest</LangVersion>
     <ApplicationIcon>icon.ico</ApplicationIcon>
     <AssemblyName>SweetPotato Manager</AssemblyName>
-    <Version>0.4.0</Version>
-    <FileVersion>0.4.0.4091</FileVersion>
-    <AssemblyVersion>0.4.0.0</AssemblyVersion>
-    <InformationalVersion>v0.4.0-04091</InformationalVersion>
+    <Version>0.4.1</Version>
+    <FileVersion>0.4.1.4117</FileVersion>
+    <AssemblyVersion>0.4.1.0</AssemblyVersion>
+    <InformationalVersion>v0.4.1-04117</InformationalVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK.Base" Version="1.8.251216001" />

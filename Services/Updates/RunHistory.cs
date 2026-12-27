@@ -44,7 +44,7 @@ public sealed record LaunchRecord(DateTimeOffset Start, string? StateKey = null,
 public static class RunHistory
 {
     private sealed record Indexed(long Size, long Modified, RunEvidence[] Runs, int Revision);
-    private const int ParserRevision = 2;
+    private const int ParserRevision = 3;
     private static IEnumerable<string> Sources(UpdateStore store)
     {
         foreach (var path in store.Enumerate("logs", false))
@@ -172,7 +172,7 @@ public static class RunHistory
                 var clues = new List<string>();
                 foreach (var line in (diag.FailureDetail ?? "").Split('\n',
                              StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                    if (clues.Count < 12 && SessionLogFilter.Clean(line).Length > 0) clues.Add(line);
+                    if (clues.Count < 12 && SessionLogFilter.Clean(line) is { Length: > 0 } clean) clues.Add(clean);
                 if (clues.Count == 0 && !string.IsNullOrWhiteSpace(diag.FailureLabel)) clues.Add(diag.FailureLabel);
                 clues.Add("未创建 Java 进程（启动前检查未通过）");
                 sessions.Add([

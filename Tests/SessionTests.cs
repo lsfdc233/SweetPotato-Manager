@@ -195,6 +195,8 @@ internal static class SessionTests
             using var child = Process.Start(start)!;
             try
             {
+                var changes = new List<bool>();
+                ctx.CrashChanged += () => changes.Add(ctx.DiagnosingCrash);
                 var done = ctx.Observe(child, dir);
                 if (withWindow)
                 {
@@ -209,10 +211,23 @@ internal static class SessionTests
                     check(first != 0 && ctx.Phase == GameRunPhase.Running && !child.HasExited, "early window wins over late cancel");
                     var replacement = await NextWindow();
                     check(first != replacement && ManagerContext.Find(child) == replacement, "hidden window is replaced by visible window of same PID");
+                    var reports = Directory.CreateDirectory(Path.Combine(dir, "crash-reports"));
+                    File.WriteAllText(Path.Combine(reports.FullName, "crash-test.txt"),
+                        "---- Minecraft Crash Report ----\nNeoForge: 21.1.264\njava.lang.RuntimeException: init\n" +
+                        "Caused by: java.lang.OutOfMemoryError: Java heap space\n--accessToken SecretShouldNotLeak");
                     child.StandardInput.Close();
                 }
                 else ctx.CancelGameLaunch();
                 await done.WaitAsync(TimeSpan.FromSeconds(10));
+                var report = ctx.LastCrashReport!;
+                check(changes.SequenceEqual([true, false]) && report != null && !ctx.DiagnosingCrash,
+                    $"process exit publishes diagnosis exactly once (window={withWindow})");
+                check(withWindow ? report!.ExitCode == 17 && report.Findings.FirstOrDefault()?.Id == "out-of-memory" &&
+                    report.RootCause?.Contains("OutOfMemoryError") == true &&
+                    !CrashPresentation.Format(report).Contains("SecretShouldNotLeak") :
+                    report!.StoppedByUser && report.Findings.Length == 0, "real child exit automatic diagnostic " + withWindow);
+                check(withWindow ? File.Exists(report!.ExportPath) :
+                    !Directory.Exists(Path.Combine(dir, "错误报告")), "only abnormal child exits save a local ZIP " + withWindow);
                 var run = RunHistory.Scan(new UpdateStore(dir), default).Runs.Single();
                 check(withWindow ? ctx.LastGameOutcome == GameExitOutcome.Crashed && run.Result == RunResult.Failure :
                     ctx.LastGameOutcome == GameExitOutcome.Cancelled && run.Status == RunStatus.Cancelled &&

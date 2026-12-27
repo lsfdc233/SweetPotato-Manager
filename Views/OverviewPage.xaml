@@ -158,6 +158,11 @@
                     </Border>
                 </Grid>
             </Grid>
+            <InfoBar x:Name="CrashNotice" IsOpen="False" Severity="Warning" Title="运行诊断">
+                <InfoBar.ActionButton>
+                    <Button Content="查看诊断" Click="CrashClicked"/>
+                </InfoBar.ActionButton>
+            </InfoBar>
             <InfoBar x:Name="Notice" IsOpen="False"/>
             <StackPanel x:Name="TileBar" Spacing="8"/>
             <Grid x:Name="Board" HorizontalAlignment="Center" ColumnSpacing="12" RowSpacing="12"/>

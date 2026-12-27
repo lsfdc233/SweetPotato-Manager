@@ -13,10 +13,10 @@ dotnet build SweetPotatoClient-Manager.csproj -c Release -r win-x64 -o "$Target/
 if ($LASTEXITCODE) { throw 'Build failed' }
 Copy-Item legal (Join-Path $Target 'legal') -Recurse
 $paths = Get-ChildItem -LiteralPath $Target -Force -Recurse | ForEach-Object { [IO.Path]::GetRelativePath($Target, $_.FullName) }
-if ($paths -match '(^|[\\/])(Data|Config|signing|proxy|temp)([\\/]|$)|\.(pfx|key|log|yaml|tmp)$|(^|[\\/])(home|account)\.json$') {
+if ($paths -match '(^|[\\/])(Data|Config|signing|proxy|temp|错误报告|crash-reports|Other Projects)([\\/]|$)|\.(pfx|key|log|yaml|tmp)$|(^|[\\/])(home|account)\.json$') {
     throw 'Local data found in staging directory'
 }
-foreach ($name in 'App.xbf','MainWindow.xbf','Views/LaunchPage.xbf','SweetPotato Manager.exe','Recovery.exe') {
+foreach ($name in 'App.xbf','MainWindow.xbf','Views/LaunchPage.xbf','Views/CrashPage.xbf','SweetPotato Manager.exe','Recovery.exe') {
     if (!(Test-Path -LiteralPath (Join-Path $Target $name))) { throw "Missing $name" }
 }
 if ($Zip) {

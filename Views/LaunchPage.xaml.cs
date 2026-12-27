@@ -311,5 +311,6 @@ public sealed partial class LaunchPage : Page
         catch { }
     }
 
+    private void CrashClicked(object sender, RoutedEventArgs e) => AppServices.Navigate("crash");
     private void InstallClicked(object sender, RoutedEventArgs e) => AppServices.Navigate("install");
 }

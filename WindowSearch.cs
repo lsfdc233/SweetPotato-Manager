@@ -180,6 +180,7 @@ public sealed partial class MainWindow
         foreach (var item in NavView.MenuItems.OfType<NavigationViewItem>())
             if (item.IsEnabled && item.Tag is string tag && item.Content?.ToString() is string title &&
                 (Has(title) || Has(tag) || tag == "history" && Has("创建备份") ||
+                 tag == "crash" && Has("报告 崩溃分析 PCL 错误日志 ZIP Java Mixin 模组依赖 内存") ||
                  tag == "content" && Has("资源包 光影 世界 截图 模组")))
                 yield return (title, tag);
         foreach (var item in SettingTargets)

@@ -56,6 +56,9 @@
                 <NavigationViewItem Content="安装" Tag="install" Visibility="Collapsed">
                     <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE896;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
+                <NavigationViewItem Content="崩溃诊断" Tag="crash">
+                    <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xF105;"/></NavigationViewItem.Icon>
+                </NavigationViewItem>
                 <NavigationViewItem Content="工具" Tag="tools">
                     <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xF102;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>

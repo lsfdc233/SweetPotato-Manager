@@ -34,6 +34,10 @@ jobs:
         shell: pwsh
         run: dotnet run --project Tests/Updates.Tests.csproj -c Release
 
+      - name: Exercise real JVM exit and report reimport
+        shell: pwsh
+        run: dotnet run --project Tests/Updates.Tests.csproj -c Release --no-build -- --java-crash-test "$env:JAVA_HOME_21_X64/bin/java.exe"
+
       - name: Ensure Inno Setup is available
         shell: pwsh
         run: |

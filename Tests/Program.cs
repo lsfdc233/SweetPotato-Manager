@@ -8,6 +8,24 @@ var folder = Directory.CreateTempSubdirectory("sp-test-");
 var root = folder.FullName;
 try
 {
+    if (args is ["--diagnose", var file])
+    {
+        var report = await new ManagerContext().ImportCrashAsync([file], default);
+        Console.WriteLine(SweetPotatoManager.Services.Diagnostics.CrashPresentation.Format(report));
+        Environment.ExitCode = report.Sources.Length > 0 ? 0 : 1;
+        return;
+    }
+    if (args is ["--java-crash-test", var probeJava])
+    {
+        await CrashIntegrationTests.RunJava(root, probeJava, Check);
+        return;
+    }
+    if (args.Contains("--crash-tests"))
+    {
+        await CrashTests();
+        await SessionTests.Run(Path.Combine(root, "session-tests"), Check);
+        return;
+    }
     if (args is ["--inspect-jar", var jarPath])
     {
         var meta = ComponentDetails.ReadJar(jarPath, new(Path.GetFileName(jarPath), ""));
@@ -146,6 +164,7 @@ try
         }
         return;
     }
+    await CrashTests();
     await StartupUpdateTests.Run(root, Check);
     await FileIconTests.Run(Path.Combine(root, "file-icons"), Check);
     await InstallTests.Run(Path.Combine(root, "install"), Check);
@@ -530,6 +549,13 @@ try
         File.ReadAllText(store.Resolve("mods/concurrent.jar")) == "external", "recover unaffected steps despite external changes");
 }
 finally { folder.Delete(true); }
+
+async Task CrashTests()
+{
+    CrashRuleTests.Run(Check);
+    await CrashInputTests.Run(Path.Combine(root, "crash-input"), Check);
+    await CrashIntegrationTests.Run(Path.Combine(root, "crash-integration"), Check);
+}
 
 static void Check(bool ok, string name)
 {

@@ -48,7 +48,9 @@ public sealed partial class ManagerContext
 
     public static string RedactLog(string text) => SessionLogFilter.Clean(text);
 
-    public void AppendSessionLog(string message)
+    public void AppendSessionLog(string message) => AppendSessionLog(message, null);
+
+    private void AppendSessionLog(string message, CrashSession? capture)
     {
         if (string.IsNullOrWhiteSpace(message)) return;
         foreach (var raw in message.Replace("\r\n", "\n").Split('\n'))
@@ -56,6 +58,7 @@ public sealed partial class ManagerContext
             var line = RedactLog(raw.TrimEnd());
             if (line.Length == 0) continue;
             if (line.Length > 600) line = line[..600] + "…";
+            capture?.Append(line);
             AppEnvironment.Log(line);
             lock (_logSync)
             {
@@ -116,6 +119,8 @@ public sealed partial class ManagerContext
             PhaseText = "检查客户端文件";
             LastGameMessage = "";
             LastGameOutcome = GameExitOutcome.None;
+            _lastCrashReport = null;
+            CrashChanged?.Invoke();
             GameStartedAt = startedAt;
             ActiveServer = server?.Name ?? world;
             GameChanged?.Invoke();
@@ -313,7 +318,8 @@ public sealed partial class ManagerContext
                 if (!plan.Success) throw await FailPrecheckAsync(plan.Diagnostics, stateKey, startedAt);
                 break;
             }
-            if (ct.IsCancellationRequested) throw new OperationCanceledException(ct);
+            var capture = await Task.Run(() => CrashSession.Capture(root), ct);
+            ct.ThrowIfCancellationRequested();
             if (!SameClient() || State.Busy || store.HasJournal)
                 throw new InvalidOperationException("实例或更新状态已变化，请重新检查后启动。");
             ConfigStore.Update(c => c.LaunchVersion = version.Name);
@@ -324,7 +330,7 @@ public sealed partial class ManagerContext
                 process = MinecraftLauncher.Start(plan, text =>
                 {
                     lock (_logSync) FailureClassifier.CollectJavaSignals(text, _javaSignals);
-                    AppendSessionLog(text);
+                    AppendSessionLog(text, capture);
                 });
             }
             catch (LaunchPrecheckException)
@@ -348,7 +354,7 @@ public sealed partial class ManagerContext
                 PhaseText = "等待游戏窗口";
                 GameChanged?.Invoke();
             });
-            _ = MonitorSessionAsync(session, process, launch, root, server?.Address, ct, sw);
+            _ = MonitorSessionAsync(session, process, launch, root, server?.Address, ct, sw, capture, gameIdentity, version.JsonPath);
         }
         catch (Exception ex) when (ex is OperationCanceledException || ct.IsCancellationRequested)
         {
@@ -406,7 +412,8 @@ public sealed partial class ManagerContext
     }
 
     private async Task MonitorSessionAsync(int session, Process process, LaunchRecord launch, string root,
-        string? serverAddress, CancellationToken ct, Stopwatch sw)
+        string? serverAddress, CancellationToken ct, Stopwatch sw, CrashSession capture,
+        string player = "", string? versionPath = null)
     {
         void Record(LaunchRecord record)
         {
@@ -459,6 +466,8 @@ public sealed partial class ManagerContext
         try { code = process.ExitCode; } catch { }
         _stageTimes.Add($"[{sw.Elapsed.TotalSeconds:F1}s] 进程退出，退出码 {code}");
         var cancelled = ct.IsCancellationRequested;
+        var diagnosis = DiagnoseExitAsync(capture, session, process.Id, code, launch.Start, end, cancelled, running,
+            new(launch.Launch, _stageTimes.ToArray(), player, versionPath));
         string[]? signals;
         lock (_logSync) signals = !cancelled && code != 0 ? _javaSignals.ToArray() : null;
         Record(launch with { End = end, Code = code, Cancelled = cancelled, JavaSignals = signals });
@@ -488,6 +497,14 @@ public sealed partial class ManagerContext
         }
         // 完成资源回收后再允许下次启动，防止旧会话释放新连接。
         await ReleaseAutoProxyAsync(session);
+        var report = await diagnosis;
+        if (!report.NormalExit && outcome == GameExitOutcome.Normal)
+        {
+            outcome = GameExitOutcome.Crashed;
+            message = report.Summary;
+        }
+        if (!report.NormalExit && !report.StoppedByUser && report.Findings.FirstOrDefault() is { } finding)
+            message = $"{finding.Title} · {finding.Confidence}% · 查看崩溃诊断";
         AppendSessionLog(message + $" 运行 {(end - launch.Start).TotalSeconds:F1}s");
         OnUi(() =>
         {
@@ -495,10 +512,14 @@ public sealed partial class ManagerContext
             Phase = GameRunPhase.Idle;
             StartingGame = false;
             ActiveServer = null;
+            _lastCrashReport = report;
+            _reportInstance = root;
+            DiagnosingCrash = false;
             LastGameOutcome = outcome;
             LastGameMessage = message;
             PhaseText = outcome switch { GameExitOutcome.Normal => "游戏已退出", GameExitOutcome.Cancelled => "已取消启动", GameExitOutcome.Crashed => "游戏异常退出", _ => "启动失败" };
             GameChanged?.Invoke();
+            CrashChanged?.Invoke();
             NotificationService.UpdateCompleted("游戏", message);
         });
     }

@@ -11,7 +11,7 @@ public static class Planner
     public static bool Protected(string path) => path.Equals("options.txt", StringComparison.OrdinalIgnoreCase)
         || path.Equals("version.txt", StringComparison.OrdinalIgnoreCase)
         || path.Equals("sweetpotato-release.json", StringComparison.OrdinalIgnoreCase)
-        || new[] { "saves", "logs", "screenshots", "backups", ".git", ".sweetpotato", "cache", "PCL" }
+        || new[] { "saves", "logs", "错误报告", "crash-reports", "screenshots", "backups", ".git", ".sweetpotato", "cache", "PCL" }
             .Contains(path.Split('/')[0], Paths);
 
     public static UpdatePlan Build(string root, Installation state, string target,

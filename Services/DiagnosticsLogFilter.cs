@@ -11,5 +11,5 @@ internal static class SessionLogFilter
 
     // 输出可能是 HTTP 头、JSON、逗号分隔的启动参数或含空格的值。整行丢弃，避免保留后半段。
     public static string Clean(string? line) =>
-        string.IsNullOrWhiteSpace(line) || PrivateLine.IsMatch(line) ? "" : line;
+        string.IsNullOrWhiteSpace(line) || PrivateLine.IsMatch(line) ? "" : CrashPrivacy.Redact(line);
 }

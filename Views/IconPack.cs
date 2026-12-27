@@ -17,6 +17,7 @@ internal static class IconPack
         ["\uE718"] = "grid-2x2",
         ["\uE71B"] = "link-2",
         ["\uE721"] = "search",
+        ["\uE8C8"] = "copy",
         ["\uE72A"] = "arrow-right",
         ["\uE72B"] = "arrow-left",
         ["\uE72C"] = "refresh-cw",

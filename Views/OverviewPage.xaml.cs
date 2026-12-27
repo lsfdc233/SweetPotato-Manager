@@ -238,6 +238,13 @@ public sealed partial class OverviewPage : Page
         Play.IsEnabled = _context.StartingGame ? _context.Phase != GameRunPhase.Cancelling : !state.Busy && !_loadingVersion;
         GearButton.IsEnabled = !_context.StartingGame && !Running && !state.Busy;
         SessionDetails.Visibility = _context.GameStartedAt.HasValue ? Visibility.Visible : Visibility.Collapsed;
+        var report = _context.LastCrashReport;
+        if (report?.StartedAt != _shownDiagnosis)
+        {
+            _shownDiagnosis = report?.StartedAt;
+            CrashNotice.Message = report?.Summary ?? "";
+            CrashNotice.IsOpen = report is { NormalExit: false, StoppedByUser: false };
+        }
         SessionMessage.Text = _context.LastGameMessage;
         SessionMessage.Visibility = !_context.StartingGame && !Running && _context.LastGameMessage.Length > 0
             ? Visibility.Visible : Visibility.Collapsed;
@@ -247,6 +254,9 @@ public sealed partial class OverviewPage : Page
         Updates.IsEnabled = !state.Busy && !_context.StartingGame && !Running;
     }
 
+    private void CrashClicked(object sender, RoutedEventArgs e) => AppServices.Navigate("crash");
+
+    private DateTimeOffset? _shownDiagnosis;
     private void SessionDetailsClicked(object sender, RoutedEventArgs e) => AppServices.Navigate("session");
 
     private void SetPlayHover(bool inside)

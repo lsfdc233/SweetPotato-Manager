@@ -38,13 +38,15 @@ namespace SweetPotatoManager.Services
         private Task<TestRegistration> RegisterProxyAsync(string id) => Task.FromResult(new TestRegistration());
         internal Task<bool> Connect(int session, CancellationToken ct = default) { _sessionId = session; return AcquireLaunchProxyAsync(ct); }
         internal Task Release(int session) => ReleaseAutoProxyAsync(session);
-        internal Task Observe(Process process, string root)
+        internal void CaptureOutput(string text, Diagnostics.CrashSession capture) => AppendSessionLog(text, capture);
+        internal Task Observe(Process process, string root, Diagnostics.CrashSession? capture = null)
         {
+            State.ClientPath = root;
             Game = process;
             Phase = GameRunPhase.Launching;
             StartingGame = true;
             _launchCts = new CancellationTokenSource();
-            return MonitorSessionAsync(++_sessionId, process, new(DateTimeOffset.Now), root, null, _launchCts.Token, Stopwatch.StartNew());
+            return MonitorSessionAsync(++_sessionId, process, new(DateTimeOffset.Now), root, null, _launchCts.Token, Stopwatch.StartNew(), capture ?? Diagnostics.CrashSession.Capture(root));
         }
         internal static IntPtr Find(Process p) => FindGameWindow(p);
     }

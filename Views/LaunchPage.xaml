@@ -124,6 +124,7 @@
             <StackPanel Spacing="12">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <Button Content="复制脱敏摘要" Click="CopySessionClicked"/>
+                    <Button Content="崩溃诊断" Click="CrashClicked"/>
                     <Button Content="打开日志目录" Click="OpenLogsClicked"/>
                     <Button Content="历史与恢复" Click="SessionHistoryClicked"/>
                 </StackPanel>
