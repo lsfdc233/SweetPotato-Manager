@@ -21,6 +21,12 @@ internal sealed class ReleaseService : Velopack.Sources.IUpdateSource
     private readonly VelopackAssetFeed _feed;
     public VelopackAsset Latest { get; }
     public string Tag { get; }
+    internal DateTimeOffset? BuiltAt { get; private set; }
+    internal DateTimeOffset? PublishedAt { get; private set; }
+    internal string? ReleaseBody { get; private set; }
+    internal string Site { get; private set; } = AppInfo.ManagerMainRepo;
+    internal string ReleaseUrl => $"{Site}/releases/tag/{Tag}";
+    internal string FullUrl => $"{Site}/releases/download/{Tag}/{Latest.FileName}";
     public string? DeltaBase { get; private set; }
     private Dictionary<string, string>? _inventory;
     private ReleaseService(string tag, string[] roots, VelopackAssetFeed feed)
@@ -44,6 +50,9 @@ internal sealed class ReleaseService : Velopack.Sources.IUpdateSource
             throw new InvalidDataException("版本标识不匹配");
         var feed = VelopackAssetFeed.FromJson(Encoding.UTF8.GetString(bytes));
         var source = new ReleaseService(tag, roots, feed);
+        if (json.RootElement.TryGetProperty("SpcmBuiltAt", out var built) &&
+            built.ValueKind == JsonValueKind.String && built.TryGetDateTimeOffset(out var builtAt))
+            source.BuiltAt = builtAt;
         if (json.RootElement.TryGetProperty("SpcmFiles", out var files))
             source._inventory = files.Deserialize<Dictionary<string, string>>();
         if (json.RootElement.TryGetProperty("SpcmBase", out var previous))
@@ -91,7 +100,16 @@ internal sealed class ReleaseService : Velopack.Sources.IUpdateSource
                     var root = site + "/releases/download/" + tag + "/";
                     var data = await Small(root + Index, ct);
                     var sig = await Small(root + Index + ".sig", ct);
-                    choices.Add(Validate(data, sig, tag, preview, [root], Key));
+                    var verified = Validate(data, sig, tag, preview, [root], Key);
+                    // 展示元数据仅来自同一条 Release。下载目标与版本仍由验签后的索引决定。
+                    verified.Site = site.StartsWith(AppInfo.GhProxyPrefix, StringComparison.Ordinal)
+                        ? AppInfo.ManagerMainRepo : site;
+                    if (release.TryGetProperty("body", out var body) && body.ValueKind == JsonValueKind.String)
+                        verified.ReleaseBody = body.GetString();
+                    if (release.TryGetProperty("published_at", out var date) &&
+                        date.ValueKind == JsonValueKind.String && date.TryGetDateTimeOffset(out var published))
+                        verified.PublishedAt = published;
+                    choices.Add(verified);
                 }
                 return choices.MaxBy(x => x.Latest.Version);
             }
@@ -112,7 +130,11 @@ internal sealed class ReleaseService : Velopack.Sources.IUpdateSource
         var roots = sources.OfType<ReleaseService>().Where(x => x.Tag == best.Tag && x.Latest.SHA256 == best.Latest.SHA256)
             .SelectMany(x => x._roots).ToList();
         if (roots[0].StartsWith(gh, StringComparison.Ordinal)) roots.Add(AppInfo.GhProxyPrefix + roots[0]);
-        return new(best.Tag, roots.ToArray(), best._feed) { _inventory = best._inventory, DeltaBase = best.DeltaBase };
+        return new(best.Tag, roots.ToArray(), best._feed)
+        {
+            _inventory = best._inventory, DeltaBase = best.DeltaBase, Site = best.Site,
+            ReleaseBody = best.ReleaseBody, PublishedAt = best.PublishedAt, BuiltAt = best.BuiltAt
+        };
     }
 
     public Task<VelopackAssetFeed> GetReleaseFeed(IVelopackLogger logger, string? appId, string? channel,

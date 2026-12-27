@@ -13,11 +13,6 @@ public sealed partial class ClientPage
     {
         base.OnNavigatedTo(e);
         _incoming = e.Parameter as HistoryEntry;
-        if (ReferenceEquals(e.Parameter, ManagerEntry))
-        {
-            _managerOnly = true;
-            NavigationCacheMode = Microsoft.UI.Xaml.Navigation.NavigationCacheMode.Disabled;
-        }
     }
 
     private async Task ResumeAsync()

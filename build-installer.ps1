@@ -81,12 +81,14 @@ $data.Assets = @($data.Assets | Where-Object { $_.Version -eq $version })
 $full = @($data.Assets | Where-Object Type -eq Full)
 if ($full.Count -ne 1) { throw 'Expected one full package' }
 $data.SpcmTag = $tag
+$data.SpcmBuiltAt = [DateTimeOffset]::UtcNow.ToString('o')
 $data.SpcmBase = $baseVersion
 $data.SpcmFiles = Get-PackageInventory (Join-Path $Output $full[0].FileName)
 $data | ConvertTo-Json -Depth 10 -Compress | Set-Content $index -Encoding utf8NoBOM
 $bundle = Join-Path $Output 'SPCM-win-x64-Portable.zip'
 $names = (Get-PackageInventory $bundle).Keys
-foreach ($file in 'current/SweetPotato Manager.exe','current/Views/CrashPage.xbf','current/Recovery.exe','current/Velopack.dll','current/Assets/spcm-tsnet.exe',
+foreach ($file in 'current/SweetPotato Manager.exe','current/Views/CrashPage.xbf','current/Views/ManagerUpdateWindow.xbf',
+    'current/Markdig.dll','current/legal/Markdig.LICENSE.txt','current/Recovery.exe','current/Velopack.dll','current/Assets/spcm-tsnet.exe',
     'current/Assets/IconPacks/Default.ttf','current/Assets/IconPacks/Default/Java.png','current/Assets/IconPacks/Default/LICENSE.txt',
     'current/Assets/IconPacks/Default/Minecraft-Icon.svg','current/Assets/IconPacks/Default/NeoForge.svg',
     'current/Assets/IconPacks/Default/Forge.svg','current/Assets/IconPacks/Default/Fabric.svg',

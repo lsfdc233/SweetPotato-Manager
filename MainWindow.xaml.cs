@@ -86,7 +86,8 @@ public sealed partial class MainWindow : Window
                 HomePane();
             if (_currentTag is "settings" or "content") SetSettingsPane();
         };
-        ManagerContext.ConfirmStartup();
+        _justUpdated = ManagerContext.ConfirmStartup();
+        Closed += (_, _) => _updateWindow?.Close();
         // 已有配置时在激活窗口前发起检查，首次运行先让用户完成迁移。
         if (File.Exists(ConfigStore.ConfigFile)) _startupCheck = CheckStartupAsync();
         RootGrid.Loaded += MainWindow_Loaded;
@@ -187,54 +188,65 @@ public sealed partial class MainWindow : Window
         }
 
         var welcome = ContentFrame.Content is OverviewPage home ? home.WelcomeTodayAsync() : Task.CompletedTask;
-        await StartupUpdates.RunAsync(check, welcome, PromptUpdateAsync, OpenManagerUpdate,
+        await StartupUpdates.RunAsync(check, welcome, ShowStartupUpdateAsync,
             () => RootGrid.IsLoaded && _currentTag != "client" ? _context.CheckReleaseAsync() : Task.CompletedTask);
     }
 
     private async Task<string?> CheckStartupAsync()
     {
         var config = await Task.Run(() => ConfigStore.Current);
-        return config.AutoCheckManager ? await _context.CheckManagerAsync(true) : null;
+        var tag = config.AutoCheckManager ? await _context.CheckManagerAsync(true) : null;
+        return tag ?? (_justUpdated && config.ShowManagerNotesAfterUpdate ? AppInfo.Version : null);
     }
 
-    private async Task<bool> PromptUpdateAsync(string tag)
+    private readonly bool _justUpdated;
+    private ManagerUpdateWindow? _updateWindow;
+    private string? _lastShownTag;
+
+    private async Task<bool> ShowStartupUpdateAsync(string tag)
     {
-        // 慢网络下玩家可能已经打开了其他对话框或重播欢迎动画。
-        while (RootGrid.IsLoaded && _context.State.Manager is { UpdateAvailable: true } offer && offer.LatestTag == tag)
+        var installed = _justUpdated && tag == AppInfo.Version;
+        while (RootGrid.IsLoaded && (installed || _context.State.Manager is { UpdateAvailable: true } offer && offer.LatestTag == tag))
         {
-            var root = RootGrid.XamlRoot;
-            if (IsWindowActive && root != null && ContentFrame.Content is not OverviewPage { ShowingWelcome: true } &&
+            if (_updateWindow != null) return await _updateWindow.Completion;
+            if (_lastShownTag == tag) break;
+            if (IsWindowActive && RootGrid.XamlRoot is { } root &&
+                ContentFrame.Content is not OverviewPage { ShowingWelcome: true } &&
                 !VisualTreeHelper.GetOpenPopupsForXamlRoot(root).Any(p => p.Child is ContentDialog))
-            {
-                try
-                {
-                    return await UiHelpers.ConfirmAsync(root, $"发现新版本：{tag}", "是否前往更新？", "跳转更新");
-                }
-                catch (System.Runtime.InteropServices.COMException ex) when ((uint)ex.HResult == 0x80000019)
-                {
-                    // 同一窗口已有弹窗，待其关闭后再尝试。
-                }
-            }
+                return await OpenUpdateWindow(false, installed);
             await Task.Delay(200);
         }
         return false;
     }
 
-    private bool _managerEntry;
+    internal void ShowManagerUpdate() => _ = OpenUpdateWindow(true, false);
 
-    private void OpenManagerUpdate()
+    private Task<bool> OpenUpdateWindow(bool manual, bool installed)
     {
-        if (!RootGrid.IsLoaded) return;
-        if (ContentFrame.Content is ClientPage current)
+        if (_updateWindow is { } active)
         {
-            current.FocusManagerUpdate();
-            return;
+            active.Activate();
+            return active.Completion;
         }
-        foreach (var page in _updatePages.OfType<ClientPage>()) page.CancelPackScan();
-        ResetUpdatePages();
-        _managerEntry = true;
-        try { Navigate("client"); }
-        finally { _managerEntry = false; }
+        try
+        {
+            var window = new ManagerUpdateWindow(_context, installed);
+            _updateWindow = window;
+            window.Closed += (_, _) =>
+            {
+                _lastShownTag = window.DisplayedTag;
+                _updateWindow = null;
+            };
+            window.Present(this, manual);
+            return window.Completion;
+        }
+        catch (Exception ex)
+        {
+            _updateWindow?.Close();
+            _context.AddLog("无法打开管理器更新窗口：" + ex.Message);
+            ShowInfo("无法打开更新窗口，请稍后重试。", InfoBarSeverity.Warning);
+            return Task.FromResult(false);
+        }
     }
 
     private async Task OfferMigrationAsync()
@@ -681,7 +693,7 @@ public sealed partial class MainWindow : Window
         NavView.IsPaneOpen = !updates;
         if (tag == "home") HomePane();
         if (tag is "settings" or "content") SetSettingsPane();
-        ContentFrame.Navigate(pageType, tag == "client" ? (_managerEntry ? ClientPage.ManagerEntry : (object?)_restore) : tag == "history" ? (_homeBackup ? (object)true : _versionPath) : null);
+        ContentFrame.Navigate(pageType, tag == "client" ? (object?)_restore : tag == "history" ? (_homeBackup ? (object)true : _versionPath) : null);
         if (ContentFrame.Content is GameSettingsPage page) _settingsPage = page;
         if (updates && ContentFrame.Content is Page current && !_updatePages.Contains(current))
         {

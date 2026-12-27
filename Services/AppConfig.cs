@@ -16,6 +16,9 @@ public sealed class AppConfig
     public bool AutoCheckManager { get; set; } = true;
     public bool AutoDownloadManager { get; set; } = true;
     public bool OnlineProjectIcons { get; set; } = true;
+    public bool RestartAfterManagerDownload { get; set; } = true;
+    public bool ShowManagerNotesAfterUpdate { get; set; } = true;
+    public string IgnoredManagerVersion { get; set; } = "";
     public bool PreviewManager { get; set; }
     public bool DeveloperMode { get; set; }
     public string LaunchVersion { get; set; } = "";

@@ -45,6 +45,13 @@ internal static class ManagerUpdateTests
         var data = Feed("SPCM-0.4.4027-win-x64-full.nupkg");
         var sig = Sign(data);
         var valid = ReleaseService.Validate(data, sig, tag, false, [], publicKey);
+        check(valid.ReleaseUrl == AppInfo.ManagerMainRepo + "/releases/tag/" + tag &&
+            valid.FullUrl == AppInfo.ManagerMainRepo + "/releases/download/" + tag + "/" + valid.Latest.FileName &&
+            valid.BuiltAt == null, "older signed feeds provide canonical release and package links without build time");
+        var stamped = System.Text.Encoding.UTF8.GetBytes(System.Text.Encoding.UTF8.GetString(data)
+            .Replace("{\"SpcmTag\"", "{\"SpcmBuiltAt\":\"2026-12-28T04:10:00Z\",\"SpcmTag\""));
+        check(ReleaseService.Validate(stamped, Sign(stamped), tag, false, [], publicKey).BuiltAt ==
+            new DateTimeOffset(2026,12,28,4,10,0,TimeSpan.Zero), "signed build timestamp is available to the update window");
         const string baseline = "v0.4.0-04026";
         var previous = Feed("SPCM-0.4.4026-win-x64-full.nupkg", "0.4.4026", baseline);
         check(valid.Latest.Version > ReleaseService.Validate(previous, Sign(previous), baseline, false, [], publicKey).Latest.Version,

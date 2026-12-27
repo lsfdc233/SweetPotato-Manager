@@ -7,7 +7,7 @@ namespace SweetPotatoManager.Views;
 
 public sealed partial class OverviewPage
 {
-    private void CheckManagerClicked(object sender, RoutedEventArgs e) => AppServices.Navigate("client");
+    private void CheckManagerClicked(object sender, RoutedEventArgs e) => (AppServices.MainWindow as MainWindow)?.ShowManagerUpdate();
 
     internal void ShowProfiles() => PlayerCardTapped(Profile, new RoutedEventArgs());
 

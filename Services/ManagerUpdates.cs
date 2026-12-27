@@ -13,8 +13,9 @@ public sealed partial class ManagerContext
     private UpdateInfo? _offer;
     private bool _installing;
     public bool ManagerWorking => _transfer != null;
+    public bool ManagerDownloading { get; private set; }
     public bool ManagerReady { get; private set; }
-    public bool ApplyOnExit { get; set; }
+    public bool ApplyOnExit { get; private set; }
     public bool InstallingManager => _installing;
     public string ManagerStatus { get; private set; } = "尚未检查";
     public int ManagerPercent { get; private set; }
@@ -26,6 +27,12 @@ public sealed partial class ManagerContext
     {
         ManagerStatus = text;
         ManagerPercent = progress;
+        ManagerChanged?.Invoke();
+    }
+
+    public void ScheduleManagerOnExit(bool enable)
+    {
+        ApplyOnExit = ManagerReady && enable;
         ManagerChanged?.Invoke();
     }
 
@@ -75,16 +82,24 @@ public sealed partial class ManagerContext
             _offer = available ? offer : null;
             ManagerReady = ready;
             ApplyOnExit = false;
+            var bytes = offer?.DeltasToTarget is { Length: > 0 } deltas ? deltas.Sum(x => x.Size) : target.Size;
             State.Manager = new()
             {
                 CurrentVersion = AppInfo.Version, LatestTag = source.Tag, UpdateAvailable = available,
-                AssetName = target.FileName, Sha256 = target.SHA256, Body = target.NotesMarkdown ?? ""
+                AssetName = target.FileName, Sha256 = target.SHA256,
+                Body = string.IsNullOrWhiteSpace(source.ReleaseBody) ? target.NotesMarkdown ?? "" : source.ReleaseBody,
+                FullBytes = target.Size, DownloadBytes = bytes, ReleaseUrl = source.ReleaseUrl,
+                AssetUrl = source.FullUrl, PublishedAt = source.PublishedAt, BuiltAt = source.BuiltAt
             };
-            var bytes = offer?.DeltasToTarget is { Length: > 0 } deltas ? deltas.Sum(x => x.Size) : target.Size;
-            ReportManager(ready ? "更新已就绪" : available ? $"发现新版，预计 {bytes / 1048576d:F1} MiB" : "已是最新版本");
-            download = background && ConfigStore.Current.AutoDownloadManager && available && !ready;
-            if (available) availableTag = source.Tag;
-            if (available && !background) NotificationService.Show("管理器有新版本", source.Tag + " · 请打开更新和下载");
+            var packageKind = bytes < target.Size ? "差分包" : "完整包";
+            ReportManager(ready ? "更新已就绪" : available ?
+                $"发现新版 · {packageKind} {ManagerReleaseNotes.Size(bytes)}" : "已是最新版本");
+            var config = ConfigStore.Current;
+            if (available && StartupUpdates.ShouldOffer(background, source.Tag, config.IgnoredManagerVersion))
+            {
+                availableTag = source.Tag;
+                download = background && config.AutoDownloadManager && !ready;
+            }
         }
         catch (OperationCanceledException) { ReportManager("已取消检查"); }
         catch (Exception ex) { ReportManager("检查失败：" + ex.Message); AddLog(ManagerStatus); }
@@ -98,6 +113,7 @@ public sealed partial class ManagerContext
     {
         if (_offer == null || _updater == null || ManagerWorking || _installing || ManagerReady) return;
         using var token = _transfer = new CancellationTokenSource();
+        ManagerDownloading = true;
         ReportManager("开始下载…");
         try
         {
@@ -123,12 +139,12 @@ public sealed partial class ManagerContext
         }
         catch (OperationCanceledException) { ReportManager("已取消下载"); }
         catch (Exception ex) { ReportManager("下载失败：" + ex.Message); AddLog(ManagerStatus); }
-        finally { _transfer = null; ManagerChanged?.Invoke(); }
+        finally { ManagerDownloading = false; _transfer = null; ManagerChanged?.Invoke(); }
     }
 
-    public static void ConfirmStartup()
+    public static bool ConfirmStartup()
     {
-        if (VelopackLocator.Current.CurrentlyInstalledVersion == null) return;
+        if (VelopackLocator.Current.CurrentlyInstalledVersion == null) return false;
         try
         {
             var pending = Path.Combine(RecoveryDir, "pending");
@@ -137,9 +153,11 @@ public sealed partial class ManagerContext
                 File.Delete(pending);
                 File.Delete(Path.Combine(RecoveryDir, "paused"));
                 AppEnvironment.Log("管理器升级启动成功 " + AppInfo.Version);
+                return true;
             }
         }
         catch (Exception ex) { AppEnvironment.Log("无法确认启动：" + ex.Message); }
+        return false;
     }
 
     private static void BackupProgram()
@@ -173,6 +191,7 @@ public sealed partial class ManagerContext
         if (SessionActive || State.Busy) { ReportManager("请等待游戏和当前任务结束。"); return; }
         _installing = true;
         ApplyOnExit = false;
+        ManagerChanged?.Invoke();
         var exiting = false;
         var reserved = false;
         try

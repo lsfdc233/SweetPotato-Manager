@@ -22,6 +22,11 @@ public sealed class ManagerSnapshot
     public string CurrentVersion { get; init; } = "";
     public string LatestTag { get; init; } = "";
     public string Body { get; init; } = "";
+    public long FullBytes { get; init; }
+    public long DownloadBytes { get; init; }
+    public DateTimeOffset? BuiltAt { get; init; }
+    public DateTimeOffset? PublishedAt { get; init; }
+    public string ReleaseUrl { get; init; } = "";
     public string AssetName { get; init; } = "";
     public string AssetUrl { get; init; } = "";
     public List<string> AssetUrls { get; init; } = new();
@@ -117,7 +122,7 @@ public static class AppInfo
     /// <summary>运行中的 Manager 由 ConfigStore 同步；测试/独立工具默认使用官方地址。</summary>
     public static string ActiveClientRepository { get; set; } = ClientRepositoryGit;
 
-    public const string Version = "v0.4.1-04117";
+    public const string Version = "v0.4.1-04128";
     public const string ClientRepositoryApi =
         "https://git.lsfstudio.top:21619/api/v1/repos/LiSFeDCo/SweetPotatoClient";
     public const string ClientRepositoryGit =
