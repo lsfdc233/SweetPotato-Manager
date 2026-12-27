@@ -6,6 +6,13 @@ namespace SweetPotatoManager.Services;
 
 internal static class ManagerMigration
 {
+    // 所有发行形式共用用户数据，程序目录中的旧配置只能通过导入入口迁移。
+    internal static string ResolveDataRoot(string local)
+    {
+        if (!Path.IsPathFullyQualified(local)) throw new InvalidOperationException("找不到当前用户数据目录。");
+        return Path.Combine(local, "SweetPotatoClient-Manager", "Data");
+    }
+
     public static void Import(string source, string target)
     {
         var config = Path.Combine(source, "config.yaml");

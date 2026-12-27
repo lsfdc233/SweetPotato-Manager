@@ -31,7 +31,8 @@ public sealed record GameRun(DateTimeOffset Start, DateTimeOffset End, RunStatus
 
 public sealed record RunScan(List<GameRun> Runs, int Parsed, List<string> Skipped);
 public sealed record LaunchRecord(DateTimeOffset Start, string? StateKey = null, DateTimeOffset? End = null, int? Code = null,
-    LaunchDiagnostics? Launch = null, bool Cancelled = false, DateTimeOffset? WindowShown = null, int? ProcessId = null)
+    LaunchDiagnostics? Launch = null, bool Cancelled = false, DateTimeOffset? WindowShown = null, int? ProcessId = null,
+    string[]? JavaSignals = null)
 {
     public void Write(string root)
     {
@@ -191,6 +192,8 @@ public static class RunHistory
                 Cancelled = launch.Cancelled, StateKey = launch.StateKey, ExitCode = launch.Code, LaunchId = launchId,
                 Clues = launch.Code == null ? ["管理器已启动 Java 进程"] : [$"Java 进程退出码 {launch.Code}"]
             };
+            if (launch.JavaSignals != null)
+                evidence.Clues.AddRange(FailureClassifier.JavaSignals.Intersect(launch.JavaSignals));
             if (launch.WindowShown is { } shown)
                 evidence.Clues.Add($"游戏窗口出现于 {shown:HH:mm:ss}，启动后 {(shown - launch.Start).TotalSeconds:F1} 秒");
             var matches = sessions.Where(s => !s.Any(x => x.Source == evidence.Source) &&

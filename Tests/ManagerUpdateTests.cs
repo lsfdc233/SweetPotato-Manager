@@ -6,8 +6,12 @@ internal static class ManagerUpdateTests
 {
     public static async Task Run(string root, Action<bool, string> check)
     {
+        var local = Path.Combine(root, "local");
+        var expected = Path.Combine(local, "SweetPotatoClient-Manager", "Data");
+        check(ManagerMigration.ResolveDataRoot(local) == expected,
+            "installed, portable and development builds share the Windows user data directory");
         var old = Path.Combine(root, "legacy", "Config");
-        var target = Path.Combine(root, "便携", "Data", "Config");
+        var target = Path.Combine(expected, "Config");
         Directory.CreateDirectory(old);
         File.WriteAllText(Path.Combine(old, "config.yaml"), "clientPath: D:/游戏\nmemoryMb: 6144\n");
         File.WriteAllText(Path.Combine(old, "home.json"), "{}");
@@ -32,16 +36,22 @@ internal static class ManagerUpdateTests
         string publicKey = Convert.ToBase64String(key.ExportSubjectPublicKeyInfo());
         var content = "package"u8.ToArray();
         var hash = Convert.ToHexString(SHA256.HashData(content));
-        const string tag = "v0.4.1-04027";
-        byte[] Feed(string file, string version = "0.4.1", string release = tag) =>
+        const string tag = "v0.4.0-04027";
+        byte[] Feed(string file, string version = "0.4.4027", string release = tag) =>
             JsonSerializer.SerializeToUtf8Bytes(new { SpcmTag = release, Assets = new[] {
                 new { PackageId = "SPCM", Version = version, Type = "Full", FileName = file,
                     Size = content.Length, SHA256 = hash, SHA1 = new string('a', 40) } } });
         byte[] Sign(byte[] data) => key.SignData(data, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-        var data = Feed("SPCM-0.4.1-win-x64-full.nupkg");
+        var data = Feed("SPCM-0.4.4027-win-x64-full.nupkg");
         var sig = Sign(data);
         var valid = ReleaseService.Validate(data, sig, tag, false, [], publicKey);
-        check(valid.Latest.Version.ToString() == "0.4.1", "valid signed stable index is accepted");
+        const string baseline = "v0.4.0-04026";
+        var previous = Feed("SPCM-0.4.4026-win-x64-full.nupkg", "0.4.4026", baseline);
+        check(valid.Latest.Version > ReleaseService.Validate(previous, Sign(previous), baseline, false, [], publicKey).Latest.Version,
+            "04027 is an upgrade for 04026 even with the same public patch version");
+        var mismatched = Feed("SPCM-0.4.4026-win-x64-full.nupkg", "0.4.4026");
+        check(Reject(() => ReleaseService.Validate(mismatched, Sign(mismatched), tag, false, [], publicKey)),
+            "signed version must match the tag build number");
         check(Reject(() => ReleaseService.Validate(data, sig, tag, false, [], ReleaseService.Key)),
             "self-signed replacement index cannot authorize updates");
         check(Reject(() => ReleaseService.Validate(data, sig, "v0.4.2-04028", false, [], publicKey)),
@@ -50,7 +60,7 @@ internal static class ManagerUpdateTests
         check(Reject(() => ReleaseService.Validate(traversal, Sign(traversal), tag, false, [], publicKey)),
             "unsafe asset name rejected even in signed metadata");
         const string preview = tag + "-preview.1";
-        var beta = Feed("SPCM-0.4.1-preview.1-win-x64-full.nupkg", "0.4.1-preview.1", preview);
+        var beta = Feed("SPCM-0.4.4027-preview.1-win-x64-full.nupkg", "0.4.4027-preview.1", preview);
         check(Reject(() => ReleaseService.Validate(beta, Sign(beta), preview, false, [], publicKey)) &&
             ReleaseService.Validate(beta, Sign(beta), preview, true, [], publicKey).Latest.Version.IsPrerelease,
             "preview builds require explicit opt-in");

@@ -43,8 +43,8 @@ internal static class SessionTests
         Reset(typeof(PlayerAccountService), "_current");
         var account = await PlayerAccountService.PrepareLaunchAccountAsync();
         check(old.Name == "OldGame" && account.Name == "NewGame" && PlayerAccountService.Current.Uuid == PlayerAccountService.OfflineUuid("NewGame") &&
-            ConfigStore.Current is { PlayerName: "Manager", ServerCookie: "dummy", MemoryMb: 8192, InitialMemoryMb: 1024 },
-            "offline name, UUID and heap survive cold reload independently of manager identity");
+            ConfigStore.Current is { PlayerName: "NewGame", ServerCookie: "", MemoryMb: 8192, InitialMemoryMb: 1024 },
+            "offline name, UUID and heap survive cold reload and clear mismatched server credentials");
         foreach (var text in new[] { "", "65537", "511", "512.2", "bad" })
         {
             var rejected = false;
@@ -61,7 +61,7 @@ internal static class SessionTests
             try { ConfigStore.SetLaunchMemory(4096); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             check(ConfigStore.Current.MemoryMb == 8192, "failed replace restores in-memory and on-disk configuration");
         }
-        var accountFile = Path.Combine(root, "account.json");
+        var accountFile = Path.Combine(AppEnvironment.ProfileRoot, "Archives", "NewGame.json");
         var originalAccount = File.ReadAllText(accountFile);
         var originalYaml = File.ReadAllText(ConfigStore.ConfigFile);
         static void ExpectWriteFailure(Action action)
@@ -75,7 +75,7 @@ internal static class SessionTests
             check(File.ReadAllText(accountFile) == originalAccount && PlayerAccountService.Current.Name == "NewGame" &&
                 ConfigStore.Current.GamePlayerName == "NewGame", "YAML failure rolls back account and both caches");
             ExpectWriteFailure(() => ConfigStore.Update(c => { c.PlayerName = "Lost"; c.ProxyEnabled = true; }));
-            check(!ConfigStore.Current.ProxyEnabled && ConfigStore.Current.PlayerName == "Manager" &&
+            check(!ConfigStore.Current.ProxyEnabled && ConfigStore.Current.PlayerName == "NewGame" &&
                 File.ReadAllText(ConfigStore.ConfigFile) == originalYaml, "generic update commits all fields or none");
         }
         using (File.Open(accountFile, FileMode.Open, FileAccess.Read, FileShare.Read))

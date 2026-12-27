@@ -6,6 +6,7 @@ public static class LaunchFailureTitles
 {
     public static string TitleFor(string kind) => kind switch
     {
+        NeoForgeRuntime.Issue => "NeoForge 未安装或补丁损坏",
         LaunchIssueKinds.JavaMissing or LaunchIssueKinds.JavaUnreadable or LaunchIssueKinds.JavaProbeFailed =>
             "缺少或无法识别 Java",
         LaunchIssueKinds.JavaVersionIncompatible or LaunchIssueKinds.JavaArchitectureMismatch =>
@@ -37,6 +38,29 @@ public sealed record FailureDiagnosis(string Code, string Label, string[] Detail
 
 public static class FailureClassifier
 {
+    // Java 在 latest.log 创建前就可能退出。运行记录仅保留固定错误标识。
+    internal static readonly string[] JavaSignals = [
+        "NoClassDefFoundError", "ClassNotFoundException", "Could not find or load main class",
+        "UnsupportedClassVersionError", "Unrecognized VM option", "Invalid maximum heap size",
+        "java.lang.module.FindException", "Could not reserve enough space", "OutOfMemoryError",
+        "UnsatisfiedLinkError", "insufficient memory", "Native memory allocation", "EXCEPTION_ACCESS_VIOLATION"
+    ];
+
+    private static readonly string[] BenignLevels = ["/WARN]", "/INFO]", "/DEBUG]", "/TRACE]", "[WARN]", "[INFO]", "[DEBUG]", "[TRACE]"];
+    private static bool IsNonError(string line)
+    {
+        foreach (var level in BenignLevels)
+            if (line.Contains(level, StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    }
+
+    internal static void CollectJavaSignals(string line, HashSet<string> result)
+    {
+        if (IsNonError(line)) return;
+        foreach (var signal in JavaSignals)
+            if (line.Contains(signal, StringComparison.OrdinalIgnoreCase)) result.Add(signal);
+    }
+
     public const string InsufficientEvidence = "insufficient-evidence";
     public const string ProcessExit = "process-exit";
 
@@ -47,7 +71,7 @@ public static class FailureClassifier
             return new(explicitKind, explicitLabel ?? "启动前检查未通过", details ?? []);
         var text = string.Join('\n', clues);
         bool Has(string value) => text.Contains(value, StringComparison.OrdinalIgnoreCase);
-        if (Has("insufficient memory") || Has("Native memory allocation"))
+        if (Has("Could not reserve enough space") || Has("insufficient memory") || Has("Native memory allocation"))
             return new("java-native-memory", "Java 无法分配本机内存", []);
         if (Has("OutOfMemoryError")) return new("java-memory", "Java 内存不足", []);
         if (Has("Mod with id iris not found in ModList"))
@@ -63,8 +87,15 @@ public static class FailureClassifier
         if (Has("EXCEPTION_ACCESS_VIOLATION") || Has("Problematic frame:"))
             return new("jvm-native-crash", "Java 虚拟机或本机库发生异常", []);
         if (Has("AccessDeniedException")) return new("file-access", "文件访问被拒绝", []);
+        if (Has("Unrecognized VM option") || Has("Invalid maximum heap size"))
+            return new("java-option", "Java 拒绝启动参数，请检查额外 JVM 参数和内存设置", []);
+        if (Has("UnsatisfiedLinkError")) return new("java-native-library", "本机库加载失败，请检查 natives 和 Java 架构", []);
+        if (Has("NoClassDefFoundError") || (Has("ClassNotFoundException") && text.Split('\n').Any(line =>
+                !IsNonError(line) && line.Contains("ClassNotFoundException", StringComparison.OrdinalIgnoreCase))) ||
+            Has("Could not find or load main class") || Has("java.lang.module.FindException"))
+            return new("java-classpath", "Java 类或模块加载失败，请检查依赖库和 Mod 版本", []);
         if (exitCode is not (null or 0))
-            return new(ProcessExit, $"Java 进程退出（code={exitCode}），日志不足以判断原因", []);
+            return new(ProcessExit, $"Java 进程退出（code={exitCode}），日志不足以判断原因，请查看「游戏设置 → 本次运行与日志」", []);
         return new(InsufficientEvidence, "现有证据不足以判断原因", []);
     }
 }

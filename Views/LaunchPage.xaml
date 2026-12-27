@@ -115,11 +115,6 @@
                 <ToggleSwitch x:Name="MinimizeOnStart" Grid.Column="1" Header="窗口出现后最小化管理器" Toggled="RuntimeToggled"/>
             </Grid>
         </Border>
-        <Expander x:Name="IdentityExpander" Style="{StaticResource Details}" Header="游戏身份">
-            <ContentControl x:Name="IdentityOptions" HorizontalContentAlignment="Stretch">
-                <StackPanel x:Name="IdentityHost" Spacing="10"/>
-            </ContentControl>
-        </Expander>
         <Expander x:Name="PerformanceExpander" Header="系统性能" Style="{StaticResource Details}"
                   Expanding="MonitorChanged" Collapsed="MonitorChanged">
             <StackPanel x:Name="PerformanceHost" Spacing="8"/>

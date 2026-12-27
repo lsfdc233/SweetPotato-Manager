@@ -31,6 +31,13 @@ public sealed partial class MainWindow : Window
             IsWindowActive = e.WindowActivationState != WindowActivationState.Deactivated;
             WindowActivityChanged?.Invoke();
         };
+        _context.ConfirmNeoForgeAsync = () => UiHelpers.ConfirmAsync(RootGrid.XamlRoot,
+            "NeoForge 安装不完整", "共享目录缺少 NeoForge 21.1.264 补丁或校验不符。是否运行官方安装器补全？已有异常文件将备份。", "修复并重试");
+        _context.PickAssetsAsync = async folder => await UiHelpers.ConfirmAsync(RootGrid.XamlRoot,
+            "游戏资源不完整", $"默认资源目录：{folder}\n可用官方启动器完成 Minecraft 1.21.1 的资源安装，再选择对应的 .minecraft\\assets 文件夹。管理器将直接读取该目录。", "选择 assets")
+            ? await UiHelpers.PickFolderAsync() : null;
+        _context.ConfirmLibraryRepairAsync = (count, bytes, folder) => UiHelpers.ConfirmAsync(RootGrid.XamlRoot,
+            "补全游戏依赖", $"发现 {count} 个可补全的库（{bytes / 1048576.0:F1} MB）。将从 Minecraft 或 NeoForged 下载到：\n{folder}\n校验通过后写入，仅补缺失文件，再次检查后继续启动。", "下载并重试");
         _context.ConfirmMemoryAsync = async maximum =>
         {
             LaunchPage.SampleMemory(out var used, out var total);
@@ -166,7 +173,7 @@ public sealed partial class MainWindow : Window
             await ShowFirstRunSetupAsync();
         }
 
-        if (string.IsNullOrWhiteSpace(_context.State.ClientPath))
+        if (!MinecraftLauncher.ReadableClient(_context.State.ClientPath))
         {
             ShowInstall();
             ShowInfo("没有找到 SweetPotatoClient，请先安装或选择已有客户端。", InfoBarSeverity.Warning);
@@ -177,15 +184,7 @@ public sealed partial class MainWindow : Window
             DispatcherQueue.TryEnqueue(ForceHome);
         }
 
-        if (string.IsNullOrWhiteSpace(_context.State.PlayerName) && !ConfigStore.IsNewConfig)
-        {
-            await PromptPlayerNameAsync();
-        }
         if (ContentFrame.Content is OverviewPage home) home.WelcomeToday();
-        if (!string.IsNullOrWhiteSpace(ConfigStore.Current.PlayerName))
-        {
-            await EnsureServerSessionAsync();
-        }
         await _context.CheckReleaseAsync();
     }
 
@@ -195,7 +194,7 @@ public sealed partial class MainWindow : Window
         var oldPath = Microsoft.Win32.Registry.GetValue(
             @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{5A317F1C-F653-40C3-B14A-27042C98DA0F}_is1",
             "InstallLocation", null) as string;
-        var found = new[] { root, oldPath, Path.Combine(AppEnvironment.LocalAppData, "SweetPotatoClient-Manager"),
+        var found = new[] { root == null ? null : Path.Combine(root, "Data"), root, oldPath, Path.Combine(AppEnvironment.LocalAppData, "SweetPotatoClient-Manager"),
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "SweetPotato Manager") }
             .OfType<string>().Where(p => Path.IsPathFullyQualified(p)).Select(p => Path.Combine(p, "Config"))
             .FirstOrDefault(p => File.Exists(Path.Combine(p, "config.yaml")));
@@ -205,7 +204,7 @@ public sealed partial class MainWindow : Window
             {
                 XamlRoot = RootGrid.XamlRoot, Title = "接续旧版管理器",
                 Content = (found == null ? "可选择旧版安装目录或 Config 文件夹。" : "检测到旧配置：\n" + found) +
-                    "\n将复制设置、账号登录信息和首页布局，保留原文件和游戏实例。请仅导入自己的配置。便携版数据会随目录移动。",
+                    "\n将复制设置、账号登录信息和首页布局，保留原文件和游戏实例。请仅导入自己的配置。便携版和安装版共用当前 Windows 用户的配置。",
                 PrimaryButtonText = found == null ? "选择旧版目录" : "导入此配置",
                 SecondaryButtonText = found == null ? "" : "选择其他目录", CloseButtonText = "全新配置"
             };
@@ -215,7 +214,9 @@ public sealed partial class MainWindow : Window
             {
                 var path = choice == ContentDialogResult.Primary && found != null ? found : await UiHelpers.PickFolderAsync();
                 if (path == null) continue;
-                if (!File.Exists(Path.Combine(path, "config.yaml"))) path = Path.Combine(path, "Config");
+                if (!File.Exists(Path.Combine(path, "config.yaml")))
+                    path = File.Exists(Path.Combine(path, "Data", "Config", "config.yaml"))
+                        ? Path.Combine(path, "Data", "Config") : Path.Combine(path, "Config");
                 await Task.Run(() => ManagerMigration.Import(path, ConfigStore.ConfigDirectory));
                 return;
             }
@@ -259,7 +260,7 @@ public sealed partial class MainWindow : Window
         var firstPanel = new StackPanel { Spacing = 10, MinWidth = 500 };
         firstPanel.Children.Add(new TextBlock
         {
-            Text = "第一步：设置整合包路径和 Git 仓库地址。",
+            Text = "选择已有整合包或留空，稍后可在安装页下载。玩家档案在首页选择。",
             TextWrapping = TextWrapping.Wrap,
         });
         firstPanel.Children.Add(FieldLabel("整合包路径"));
@@ -279,7 +280,7 @@ public sealed partial class MainWindow : Window
         {
             Title = "首次启动 · 整合包与仓库",
             Content = firstPanel,
-            PrimaryButtonText = "下一步",
+            PrimaryButtonText = "保存",
             CloseButtonText = "稍后",
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = RootGrid.XamlRoot,
@@ -314,95 +315,8 @@ public sealed partial class MainWindow : Window
             LegacyMigrator.MigrateClient(client);
         }
 
-        var playerBox = new TextBox
-        {
-            Text = _context.State.PlayerName,
-            PlaceholderText = "Minecraft 玩家名，例如 Notch",
-            MaxLength = 32,
-        };
-        var serverBox = new TextBox
-        {
-            Text = string.IsNullOrWhiteSpace(ConfigStore.Current.ServerAddress)
-                ? AppInfo.ServerAddress
-                : ConfigStore.Current.ServerAddress,
-            PlaceholderText = AppInfo.ServerAddress,
-        };
-        var tlsBox = new CheckBox
-        {
-            Content = "开启 TLS（HTTPS / SSL 握手）",
-            IsChecked = ConfigStore.Current.ServerTls,
-        };
-        var developerMode = new CheckBox
-        {
-            Content = "开发人员模式（写入配置，保留调试与高级入口）",
-            IsChecked = ConfigStore.Current.DeveloperMode,
-            Margin = new Thickness(0, 4, 0, 0),
-        };
-        var secondPanel = new StackPanel { Spacing = 10, MinWidth = 500 };
-        secondPanel.Children.Add(new TextBlock
-        {
-            Text = "第二步：输入玩家名，并设置 SweetPotato 登录服务器。",
-            TextWrapping = TextWrapping.Wrap,
-        });
-        secondPanel.Children.Add(FieldLabel("玩家名"));
-        secondPanel.Children.Add(playerBox);
-        secondPanel.Children.Add(FieldLabel("服务器地址（host:port）"));
-        secondPanel.Children.Add(serverBox);
-        secondPanel.Children.Add(new TextBlock
-        {
-            Text = "默认 ce.lsfstudio.top:25555，TLS 开启；连接地址将保存为 https://host:port。",
-            FontSize = 11,
-            TextWrapping = TextWrapping.Wrap,
-            Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 100, 116, 139)),
-        });
-        secondPanel.Children.Add(tlsBox);
-        secondPanel.Children.Add(developerMode);
-
-        var second = new ContentDialog
-        {
-            Title = "首次启动 · 玩家与服务器",
-            Content = secondPanel,
-            PrimaryButtonText = "保存并连接",
-            CloseButtonText = "稍后",
-            DefaultButton = ContentDialogButton.Primary,
-            IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(playerBox.Text),
-            XamlRoot = RootGrid.XamlRoot,
-                RequestedTheme = RootGrid.ActualTheme,
-        };
-        playerBox.TextChanged += (_, _) =>
-            second.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(playerBox.Text);
-        if (await second.ShowAsync() != ContentDialogResult.Primary)
-        {
-            ConfigStore.MarkConfigured();
-            return;
-        }
-
-        var player = playerBox.Text.Trim();
-        if (string.IsNullOrWhiteSpace(player))
-        {
-            await UiHelpers.ShowAsync(RootGrid.XamlRoot, "玩家名不能为空", "请输入玩家名后再连接服务器。");
-            return;
-        }
-        if (!ServerLinkService.TryNormalizeAddress(serverBox.Text, out var serverAddress, out var serverError))
-        {
-            await UiHelpers.ShowAsync(RootGrid.XamlRoot, "服务器地址无效", serverError);
-            return;
-        }
-        ConfigStore.Update(c =>
-        {
-            c.PlayerName = player;
-            c.ClientPath = client;
-            c.Repository = repository;
-            c.ServerAddress = serverAddress;
-            c.ServerTls = tlsBox.IsChecked == true;
-            c.DeveloperMode = developerMode.IsChecked == true;
-            c.ServerCookie = "";
-            c.ServerCookieExpiresAt = "";
-        });
         ConfigStore.MarkConfigured();
-        _context.State.PlayerName = player;
         _context.State.ClientPath = client;
-        await _context.LoadAvatarAsync();
         await _context.RefreshClientAsync();
         _context.AddLog("首次配置已保存：" + ConfigStore.ConfigFile);
     }
@@ -641,7 +555,16 @@ public sealed partial class MainWindow : Window
     public void Navigate(string tag)
     {
         var section = tag.StartsWith("option:") ? tag : tag.ToLowerInvariant();
-        if (section is "install" or "launch" or "java" or "config" or "session" or "common" or "memory" or "fullscreen" or "size" or "identity" or "proxy"
+        if (section == "identity")
+        {
+            ShowHome();
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (ContentFrame.Content is OverviewPage overview) overview.ShowProfiles();
+            });
+            return;
+        }
+        if (section is "install" or "launch" or "java" or "config" or "session" or "common" or "memory" or "fullscreen" or "size" or "proxy"
             || section.StartsWith("option:")) tag = "settings";
         var item = NavView.MenuItems
             .OfType<NavigationViewItem>()
@@ -681,7 +604,9 @@ public sealed partial class MainWindow : Window
 
     private void NavigateTag(string tag)
     {
-        if (string.Equals(_currentTag, tag, StringComparison.OrdinalIgnoreCase) &&
+        bool needsInstall = tag == "settings" && !MinecraftLauncher.ReadableClient(ConfigStore.Current.ClientPath);
+        if ((tag != "settings" || needsInstall == (ContentFrame.Content is InstallPage)) &&
+            string.Equals(_currentTag, tag, StringComparison.OrdinalIgnoreCase) &&
             ContentFrame.Content != null)
         {
             return;
@@ -691,7 +616,7 @@ public sealed partial class MainWindow : Window
         {
             "client" => typeof(ClientPage),
             "history" => typeof(HistoryPage),
-            "settings" => typeof(GameSettingsPage),
+            "settings" => needsInstall ? typeof(InstallPage) : typeof(GameSettingsPage),
             "content" => typeof(GameOptionsPage),
             "launch" => typeof(GameSettingsPage),
             "install" => typeof(GameSettingsPage),
@@ -745,17 +670,23 @@ public sealed partial class MainWindow : Window
     private void ProfileSizeChanged(object sender, SizeChangedEventArgs e)
     {
         var compact = e.NewSize.Width < 110;
-        CompactPlayer.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
+        CompactProfile.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
         PlayerCard.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
     }
 
+    private int _avatarRevision = -1;
     private void UpdateChrome()
     {
         PanePlayerName.Text = string.IsNullOrWhiteSpace(_context.State.PlayerName)
-            ? "未设置"
+            ? "选择玩家档案"
             : _context.State.PlayerName;
         PaneVersion.Text = _context.ManagerReady ? "新版已就绪 · 更新和下载" : AppInfo.Version;
         CompactPlayer.DisplayName = _context.State.PlayerName;
+        if (_avatarRevision != _context.AvatarRevision)
+        {
+            _avatarRevision = _context.AvatarRevision;
+            CompactPlayer.ProfilePicture = UiHelpers.LoadBitmap(_context.AvatarPath);
+        }
         ToolTipService.SetToolTip(CompactPlayer, PanePlayerName.Text);
         var updates = _currentTag is "client" or "history";
         foreach (var item in NavView.MenuItems.OfType<NavigationViewItem>())
@@ -777,41 +708,5 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private async Task PromptPlayerNameAsync()
-    {
-        var input = new TextBox
-        {
-            PlaceholderText = "Minecraft 玩家名，例如 Notch",
-            Text = _context.State.PlayerName,
-            MaxLength = 32,
-        };
-        var panel = new StackPanel { Spacing = 8 };
-        panel.Children.Add(new TextBlock
-        {
-            Text = "未检测到 SweetPotatoClient_PlayerName。玩家名将用于欢迎语、官方皮肤头像和 Git 兜底身份。",
-            TextWrapping = TextWrapping.Wrap,
-        });
-        panel.Children.Add(input);
 
-        var dialog = new ContentDialog
-        {
-            Title = "设置玩家名",
-            Content = panel,
-            PrimaryButtonText = "保存",
-            CloseButtonText = "稍后",
-            DefaultButton = ContentDialogButton.Primary,
-            XamlRoot = RootGrid.XamlRoot,
-                RequestedTheme = RootGrid.ActualTheme,
-        };
-        var result = await dialog.ShowAsync();
-        if (result == ContentDialogResult.Primary)
-        {
-            if (string.IsNullOrWhiteSpace(input.Text))
-            {
-                await UiHelpers.ShowAsync(RootGrid.XamlRoot, "玩家名不能为空", "请输入玩家名，或稍后在路径页设置。");
-                return;
-            }
-            await _context.SavePlayerAsync(input.Text.Trim());
-        }
-    }
 }

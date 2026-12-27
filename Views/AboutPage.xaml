@@ -138,6 +138,8 @@
                 </StackPanel>
             </Border>
 
+            <TextBlock Text="安装与资源检查参考了龙腾猫跃及 PCL-CE 社区的工作。本项目独立开发。"
+                       TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
         </StackPanel>
     </ScrollViewer>
 </Page>

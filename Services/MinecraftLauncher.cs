@@ -20,18 +20,39 @@ public sealed class MinecraftVersion
 /// </summary>
 public static class MinecraftLauncher
 {
+    internal static bool ReadableClient(string? folder)
+    {
+        if (string.IsNullOrWhiteSpace(folder) || !Path.IsPathFullyQualified(folder)) return false;
+        try
+        {
+            if (InstallState.IsPending(folder)) return false;
+            using var jar = File.OpenRead(Path.Combine(folder, "SweetPotatoClient.jar"));
+            using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "SweetPotatoClient.json")));
+            return jar.Length > 0 && json.RootElement.ValueKind == JsonValueKind.Object &&
+                json.RootElement.TryGetProperty("mainClass", out var main) && main.ValueKind == JsonValueKind.String &&
+                !string.IsNullOrWhiteSpace(main.GetString());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or JsonException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    public static bool IsManagedVersion(string path) =>
+        new DirectoryInfo(path).Parent is { } versions &&
+        versions.Name.Equals("versions", StringComparison.OrdinalIgnoreCase) &&
+        versions.Parent?.Name.Equals(".minecraft", StringComparison.OrdinalIgnoreCase) == true;
+
     public static string? ResolveMinecraftRoot(string? clientPath)
     {
         if (string.IsNullOrWhiteSpace(clientPath)) return null;
-        var full = Path.GetFullPath(clientPath);
-        var directory = new DirectoryInfo(full);
-        if (directory.Name.Equals("versions", StringComparison.OrdinalIgnoreCase))
-            return directory.Parent?.FullName;
-        if (directory.Parent?.Name.Equals("versions", StringComparison.OrdinalIgnoreCase) == true)
-            return directory.Parent.Parent?.FullName;
-        if (Directory.Exists(Path.Combine(full, "versions")))
-            return full;
-        return directory.Parent?.FullName;
+        var directory = new DirectoryInfo(clientPath);
+        if (IsManagedVersion(directory.FullName)) return directory.Parent!.Parent!.FullName;
+        if (directory.Name.Equals(".minecraft", StringComparison.OrdinalIgnoreCase)) return directory.FullName;
+        var parent = directory.Parent;
+        if (parent?.Name.Equals(".minecraft", StringComparison.OrdinalIgnoreCase) == true) return parent.FullName;
+        // FWQ/SweetPotatoClient 的存档和模组留在原地，共享运行库单独放在 FWQ/.minecraft。
+        return Path.Combine(parent?.FullName ?? directory.FullName, ".minecraft");
     }
 
     /// <summary>
@@ -70,6 +91,28 @@ public static class MinecraftLauncher
         {
             return null;
         }
+    }
+
+    internal static async Task InstallRuntimeAsync(MinecraftVersion version, string? java, Action<int, string> progress, CancellationToken ct, InstallTracker? tracker = null)
+    {
+        await NeoForgeRuntime.EnsureAsync(version, java, (percent, step) => progress(percent * 70 / 100, step), ct, tracker);
+        progress(71, "检查 Minecraft 支持库");
+        Task<LaunchPlan> Inspect() => Task.Run(() => Prepare(version, "Precheck", 4096, java, ct: ct), ct);
+        var plan = await Inspect();
+        var files = plan.Diagnostics.MissingLibraries;
+        if (files.Count > 0)
+        {
+            progress(72, $"下载 Minecraft 支持库 0/{files.Count}");
+            await LibraryRepair.DownloadAsync(files, ct, progress: done =>
+                progress(72 + 25 * done / files.Count, $"下载 Minecraft 支持库 {done}/{files.Count}"), tracker: tracker);
+            progress(98, "重新校验客户端与支持库");
+            plan = await Inspect();
+        }
+        // 资源对象在首次启动时按需补全。
+        var failure = plan.Diagnostics.BlockingIssues.FirstOrDefault(i =>
+            !i.Kind.StartsWith("asset", StringComparison.Ordinal) && i.Kind != LaunchIssueKinds.IssuesTruncated);
+        if (failure != null) throw new InvalidDataException(failure.Message);
+        progress(100, "客户端运行库就绪");
     }
 
     /// <summary>仅用于界面预览/可用性判断；实际启动由 Prepare 重新探测并记录来源与理由。</summary>

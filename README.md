@@ -10,7 +10,7 @@ SweetPotatoClient 的 Windows 原生 Manager，WinUI 3 / C#/.NET。
 
 ## 安装与升级
 
-从 [GitHub](https://github.com/lsfdc233/SweetPotatoClient-Manager/releases/latest) 或 [Forgejo](https://git.lsfstudio.top:21619/LiSFeDCo/SweetPotatoClient-Updater/releases) 下载。安装版运行 **SPCM-win-x64-Setup.exe**。便携版把 **SPCM-win-x64-Portable.zip** 解压到新的空目录，运行根目录的「神秘红薯管理器.exe」。
+从 [GitHub](https://github.com/lsfdc233/SweetPotatoClient-Manager/releases/latest) 或 [Forgejo](https://git.lsfstudio.top:21619/LiSFeDCo/SweetPotatoClient-Updater/releases) 下载。安装版运行 **SweetPotatoClient-Manager v版本号.exe**。便携版把 **SPCM-win-x64-Portable.zip** 解压到新的空目录，运行根目录的「神秘红薯管理器.exe」。
 
 首次从 03520 等旧版迁移时，请先退出旧管理器。确认检测到的配置或选择旧版文件夹，保留旧目录直至确认新版正常。不要把便携包覆盖到旧版或游戏目录。详见 [04026 更新说明](docs/releases/v0.4.0-04026.md)。
 
@@ -30,7 +30,7 @@ SweetPotatoClient 的 Windows 原生 Manager，WinUI 3 / C#/.NET。
 | 首页 | 每日欢迎、启动游戏、最近 30 天的记录和可编辑磁贴 |
 | 更新和下载 | 核对差异、选择新增与禁用、预览并确认恢复 |
 | 历史与恢复 | 查看运行记录与 Mod 组合、创建配置备份、定位历史版本 |
-| 游戏设置 | 管理账号、内存、Java 和高级参数，通过「安装与修复」维护实例 |
+| 游戏设置 | 管理内存、Java 和高级参数，通过「安装与修复」维护实例 |
 | 工具 | 客户端代理（系统 Tailscale / 内嵌轻量 tsnet）、开发人员模式、PCL 配置、日志 |
 | 关于 | 版本、主/备仓库、贡献者、更新检查 |
 
@@ -54,26 +54,27 @@ SweetPotatoClient 的 Windows 原生 Manager，WinUI 3 / C#/.NET。
 
 ## 首次启动
 
-检测不到 `config.yaml` 时弹窗询问：
+首次启动只设置客户端目录和 Git 仓库。游戏设置页每次打开都会检查已配置的路径。缺少路径、版本 JSON 无效、客户端 JAR 不可读或安装尚未完成时显示安装页。首次安装选一个空的父目录即可。
 
-- 玩家名
-- 客户端目录
-- **开发人员模式**复选框（写入配置）
+安装版、便携版和裸构建共用 `%LOCALAPPDATA%\SweetPotatoClient-Manager\Data`。旧便携版用户可在首次启动时选择自己的 `Data/Config` 导入。配置为其中的 `Config/config.yaml`。只从自己的旧目录导入配置，转发时请使用原始发行包。
 
-安装版数据保存在 `%LOCALAPPDATA%\SweetPotatoClient-Manager\Data`，便携版保存在根目录 `Data`。配置为其中的 `Config/config.yaml`。请保护整个数据目录，账号文件可能包含登录凭据。
+## 选择玩家档案
 
-## 客户端识别
+点击首页横幅的玩家名或「选择玩家档案」，选择已有档案，或在「新建档案」中选正版、第三方或离线。首页、侧栏和启动使用同一个选择。首次迁移会尝试导入旧游戏账号，不再用服务器登录名、Windows 用户名或目录名代替玩家名。首次启动不要求 AuthMe 验证。
 
-Manager 只识别：
+安装版与便携版在当前 Windows 用户的 `%LOCALAPPDATA%\SweetPotatoClient-Manager` 下共享以下文件。
 
-```text
-SweetPotatoClient.json
-或 SweetPotatoClient.jar
-```
+- `Archives/<玩家名>.json` 保存身份、UUID 和皮肤文件名。登录令牌由 Windows DPAPI 按用户加密。更换电脑后请重新登录，勿转发个人数据。
+- `Skins` 保存 PNG 和模型信息。点击档案旁的编辑键，进入「修改皮肤」，选择或添加皮肤。在线档案上传成功后才切换引用，刷新时会覆盖同名玩家 PNG。删除档案会保留皮肤。在库中删除皮肤会解除相关档案的引用。
+- `Config/install.json` 记录安装位置、开始与完成时间、提交、步骤、进度及下载来源和平均速度。返回安装页后点「继续安装」，管理器会校验暂存文件，只补缺项。若上次中断在运行库阶段，会复用已完成的整合包快照。
 
-标识文件所在的目录，不通过 `mods/`、`options.txt` 等特征猜测，也不会把 `versions/` 下的其他实例当成 SweetPotatoClient。
+## 首次准备 Minecraft
 
-首页只启动配置目录中的这一个客户端。
+选择 `FWQ` 安装会生成 `FWQ/SweetPotatoClient` 和 `FWQ/.minecraft`。前者保存整合包、存档和模组，后者保存运行环境。优先使用仓库根目录随附的官方 NeoForge 21.1.264 安装器，旧包缺少时从官方源下载。核对固定 SHA-256 后才在临时目录运行。管理器仅将校验通过的客户端补丁写入运行库，不改写其他启动器的账号或配置。运行库安装失败后，可在同一目录重试。
+
+独立实例首次启动自动补全缺少的支持库、资源索引和非音乐资源。已有 `.minecraft/versions/SweetPotatoClient` 复用上层游戏目录。可以指定本机完整的 assets 目录。音乐和唱片仅使用已有文件，普通模式下缺失不会阻止启动。未完成的下载下次会重新检查。Java 进程启动失败时请查看「游戏设置 → 本次运行与日志」。
+
+感谢龙腾猫跃及 PCL-CE 社区。资源索引和安装步骤参考 [PCL-CE](https://github.com/PCL-Community/PCL-CE) 的少量实现，本项目独立编写，与 PCL 团队无隶属关系。
 
 ## 安装和按需更新
 
@@ -129,17 +130,6 @@ GitHub 主仓库
 
 任一源失败自动尝试下一个；贡献者从 GitHub 主仓库拉取。
 
-## SweetPotato 登录与启动上报
-
-首次启动分两步设置：
-
-1. 整合包路径 + Git 仓库地址
-2. 玩家名 + 服务器地址（默认 `ce.lsfstudio.top:25555`，TLS 默认开启）+ 开发人员模式
-
-每次启动向服务器上报玩家名、时间与设备信息；AuthMe 登录成功后 Cookie 写入 `config.yaml`，有效期 7 天。Cookie 失效时自动弹出重新登录；未注册玩家提供引导注册流程。服务器地址和 TLS 可在“关于”页修改。
-
-详细协议与数据库见 [docs/server-auth.md](docs/server-auth.md)。
-
 ## 构建开发版
 
 在 Windows 上安装 .NET 10 SDK，切换到 `main` 分支后，在项目根目录运行以下命令。
@@ -151,9 +141,17 @@ dotnet run --project Tests/Updates.Tests.csproj -c Release
 
 运行 `bin/Release/net10.0-windows10.0.19041.0/win-x64/SweetPotato Manager.exe` 即可试用。测试使用临时实例和模拟下载源，窗口测试需要可用的 Windows 桌面。向 `main` 提交或发起 PR 时，CI 先运行回归，再检查未签名便携 ZIP 的程序、代理组件、许可和隐私文件，并生成 SHA-256。此流程不会创建 Release。
 
+真实整包验收请使用专门的空目录，以下命令会联网安装整合包并用测试身份启动游戏。第二条命令复用本机已准备好的资源，退出游戏后返回进程退出码。
+
+```powershell
+dotnet run --project Tests/Updates.Tests.csproj -c Release -- --verify-install D:\QA\FWQ\SweetPotatoClient D:\QA\state
+$java = (Get-ChildItem 'D:\QA\FWQ\SweetPotatoClient\jdk*\bin\javaw.exe' | Select-Object -First 1).FullName
+dotnet run --project Tests/Updates.Tests.csproj -c Release -- --verify-launch D:\QA\FWQ\SweetPotatoClient $java 5120
+```
+
 ## 构建 Velopack 发行包
 
-使用 PowerShell 7.4+、.NET 10 SDK 和 Windows SDK。先运行 `dotnet tool install --global vpk --version 1.2.161`，再运行 `./build-installer.ps1 -Unsigned` 测试打包。正式签名、差分基包、发布与恢复步骤见 [管理器更新](docs/manager-update.md)。
+使用 PowerShell 7.4+、.NET 10 SDK、Windows SDK 和 Inno Setup 6.3+。先运行 `dotnet tool install --global vpk --version 1.2.161`，再运行 `./build.ps1 -Unsigned` 测试打包。正式签名、差分基包、发布与恢复步骤见 [管理器更新](docs/manager-update.md)。
 
 ## 文档
 

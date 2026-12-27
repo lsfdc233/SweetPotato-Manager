@@ -147,8 +147,12 @@ public sealed class GitSmartHttpClient
         bool allowThinPack = false,
         Func<string, GitObjectRecord?>? localObjects = null,
         bool filterBlobNone = false,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        IReadOnlyList<string>? additionalWants = null,
+        Action<long, bool>? received = null)
     {
+        if (!Updates.UpdateStore.IsOid(want) || additionalWants?.Any(x => !Updates.UpdateStore.IsOid(x)) == true)
+            throw new InvalidDataException("Git 对象编号无效。");
         var body = PktLineWriter.Build(w =>
         {
             w.Data("command=fetch\n");
@@ -156,6 +160,8 @@ public sealed class GitSmartHttpClient
             w.Data("object-format=sha1\n");
             w.Delimiter();
             w.Data($"want {want}\n");
+            if (additionalWants != null)
+                foreach (var id in additionalWants) w.Data($"want {id}\n");
             if (!string.IsNullOrWhiteSpace(have))
             {
                 w.Data($"have {have}\n");
@@ -195,7 +201,8 @@ public sealed class GitSmartHttpClient
         }
 
         var sideband = new SidebandPackStream(reader);
-        var checksum = new PackChecksumStream(sideband);
+        using var checksum = new PackChecksumStream(sideband, bytes => received?.Invoke(bytes, false));
+        using var cancellation = ct.Register(stream.Dispose);
         var store = new GitObjectStore(tempDir, localObjects);
         try
         {
@@ -208,8 +215,10 @@ public sealed class GitSmartHttpClient
         catch
         {
             store.Dispose();
+            ct.ThrowIfCancellationRequested();
             throw;
         }
+        finally { received?.Invoke(checksum.Received, true); }
     }
 
     private static HttpRequestMessage CreateRequest(byte[] body, string url)

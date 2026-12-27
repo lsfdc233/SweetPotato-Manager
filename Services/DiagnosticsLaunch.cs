@@ -58,7 +58,7 @@ public static class LaunchPlanning
             return Finish(diagnostics, issues, null, null, null, null, null, env, memoryMb, env.VersionDirectory, env.Root, ct);
         }
         var librariesDir = Path.Combine(root, "libraries");
-        var assetsDir = Path.Combine(root, "assets");
+        var assetsDir = options?.AssetsDirectory ?? Path.Combine(root, "assets");
         var nativesDir = Path.Combine(gameDir, "natives");
 
         if (!Directory.Exists(gameDir))
@@ -153,6 +153,9 @@ public static class LaunchPlanning
                 "客户端主 JAR", "缺少客户端主 JAR", null, ct);
         }
 
+        if (NeoForgeRuntime.Required(json) && NeoForgeRuntime.Missing(root) is { } missingRuntime)
+            issues.Add(NeoForgeRuntime.Issue, "NeoForge " + NeoForgeRuntime.Version + " 安装不完整：" + Show(root, missingRuntime), missingRuntime);
+
         // libraries：保留旧版 natives 分类器的处理方式（native 条目只用于解压），普通库加入 classpath。
         var classpath = new List<string>();
         var classpathSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -183,6 +186,7 @@ public static class LaunchPlanning
                     }
                     if (!nativesSet.Add(full)) continue;
                     natives.Add((full, name));
+                    LibraryRepair.Collect(diagnostics, librariesDir, full, classifierNode);
                     ValidateFile(issues, "native", full, classifierNode, root, "natives 文件",
                         "缺少 natives 文件", name, ct);
                     continue;
@@ -200,6 +204,7 @@ public static class LaunchPlanning
                 }
                 if (!classpathSet.Add(artifact)) continue;
                 classpath.Add(artifact);
+                LibraryRepair.Collect(diagnostics, librariesDir, artifact, artifactNode);
                 ValidateFile(issues, "library", artifact, artifactNode, root, "classpath 文件",
                     "缺少 classpath 文件", name, ct);
             }
@@ -720,6 +725,8 @@ public static class LaunchPlanning
         }
         diagnostics.AssetsIndex = Show(root, indexPath);
         var declared = json["assetIndex"];
+        if (assetsDir == Path.Combine(root, "assets"))
+            diagnostics.AssetIndexRepair = LibraryRepair.ForIndex(assetsDir, assetsIndex, declared);
         if (!File.Exists(indexPath))
         {
             issues.Add(LaunchIssueKinds.AssetsIndexMissing, "缺少资源索引：" + Show(root, indexPath), indexPath);
@@ -761,6 +768,7 @@ public static class LaunchPlanning
             return;
         }
         var objectDir = Path.Combine(assetsDir, "objects");
+        int optionalMusic = 0;
         foreach (var (name, node) in objects)
         {
             ct.ThrowIfCancellationRequested();
@@ -775,6 +783,11 @@ public static class LaunchPlanning
             diagnostics.AssetsChecked++;
             if (!File.Exists(path))
             {
+                if (!verifyAssetHashes && LibraryRepair.LocalMusic(name))
+                {
+                    optionalMusic++;
+                    continue;
+                }
                 issues.Add(LaunchIssueKinds.AssetMissing, "缺少资源文件：" + Show(root, path) + "（" + name + "）", path);
                 continue;
             }
@@ -800,6 +813,8 @@ public static class LaunchPlanning
                     "无法读取资源文件：" + Show(root, path) + "（" + ex.Message + "）", path);
             }
         }
+        if (optionalMusic > 0)
+            issues.Add("optional-music", $"本地缺少 {optionalMusic} 个音乐或唱片文件，部分音乐无法播放，可继续启动。", blocking: false);
     }
 
     private static void ValidateFile(IssueCollector issues, string kindPrefix, string path, JsonNode? declared,

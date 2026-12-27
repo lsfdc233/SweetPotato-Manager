@@ -51,7 +51,7 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <Button x:Name="Profile" Style="{ThemeResource SubtleButtonStyle}" Padding="0" Click="PlayerCardTapped"
-                            ToolTipService.ToolTip="设置玩家名" HorizontalContentAlignment="Left">
+                            ToolTipService.ToolTip="选择玩家档案" HorizontalContentAlignment="Left">
                         <Grid ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
@@ -84,6 +84,9 @@
                             <TextBlock x:Name="LogLine2" FontFamily="Cascadia Mono" FontSize="12" Foreground="#DCE9FF" Opacity="0.84" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
                             <TextBlock x:Name="LogLine3" FontFamily="Cascadia Mono" FontSize="12" Foreground="#DCE9FF" Opacity="1" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
                         </StackPanel>
+                        <ProgressBar x:Name="GameProgress" VerticalAlignment="Bottom" Margin="0,0,0,-6"
+                                     Minimum="0" Maximum="100" Visibility="Collapsed" Foreground="#8FF8D8"
+                                     Background="#50FFFFFF" AutomationProperties.Name="游戏启动进度"/>
                         <Button x:Name="SessionDetails" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                                 Background="Transparent" BorderThickness="0" Visibility="Collapsed" Click="SessionDetailsClicked"
                                 AutomationProperties.Name="查看本次运行详情" ToolTipService.ToolTip="查看本次运行详情"/>
@@ -100,7 +103,7 @@
                                         Click="PlayClicked" AutomationProperties.Name="游戏启动">
                                     <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
                                         <FontIcon x:Name="PlayIcon" Glyph="&#xE768;" FontSize="16"/>
-                                        <TextBlock x:Name="PlayText" MaxWidth="145" TextTrimming="CharacterEllipsis" Text="启动游戏" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="PlayText" MaxWidth="145" TextTrimming="CharacterEllipsis" Text="开始游戏" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
                                 <Border Grid.Column="1" HorizontalAlignment="Left" Width="1" Margin="0,9"

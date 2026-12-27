@@ -10,12 +10,15 @@ public sealed class PackChecksumStream : Stream
 {
     private readonly Stream _inner;
     private readonly IncrementalHash _hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
-    private readonly Queue<byte> _tail = new();
-    private long _total;
+    private readonly byte[] _tail = new byte[20];
+    private int _length;
+    private readonly Action<long>? _progress;
+    internal long Received { get; private set; }
 
-    public PackChecksumStream(Stream inner)
+    public PackChecksumStream(Stream inner, Action<long>? progress = null)
     {
         _inner = inner;
+        _progress = progress;
     }
 
     public override bool CanRead => true;
@@ -31,27 +34,21 @@ public sealed class PackChecksumStream : Stream
     public override int Read(byte[] buffer, int offset, int count)
     {
         var read = _inner.Read(buffer, offset, count);
-        for (var i = 0; i < read; i++)
-        {
-            Accept(buffer[offset + i]);
-        }
+        Accept(buffer.AsSpan(offset, read));
         return read;
     }
 
     public override int Read(Span<byte> buffer)
     {
         var read = _inner.Read(buffer);
-        for (var i = 0; i < read; i++)
-        {
-            Accept(buffer[i]);
-        }
+        Accept(buffer[..read]);
         return read;
     }
 
     public void Verify()
     {
-        if (_total < 20) throw new InvalidDataException("Git pack 太短，缺少校验和");
-        var expected = _tail.ToArray();
+        if (_length < 20) throw new InvalidDataException("Git pack 太短，缺少校验和");
+        var expected = _tail;
         var actual = _hash.GetHashAndReset();
         if (!expected.AsSpan().SequenceEqual(actual))
         {
@@ -60,15 +57,29 @@ public sealed class PackChecksumStream : Stream
         }
     }
 
-    private void Accept(byte value)
+    private void Accept(ReadOnlySpan<byte> bytes)
     {
-        if (_tail.Count == 20)
+        Received += bytes.Length;
+        _progress?.Invoke(Received);
+        // 仅保留最后 20 字节；按块校验，避免每个字节分配一个数组。
+        var consumed = Math.Max(0, _length + bytes.Length - _tail.Length);
+        var fromTail = Math.Min(consumed, _length);
+        if (fromTail > 0)
         {
-            var old = _tail.Dequeue();
-            _hash.AppendData(new[] { old });
+            _hash.AppendData(_tail.AsSpan(0, fromTail));
+            _tail.AsSpan(fromTail, _length - fromTail).CopyTo(_tail);
+            _length -= fromTail;
         }
-        _tail.Enqueue(value);
-        _total++;
+        var fromInput = consumed - fromTail;
+        if (fromInput > 0) _hash.AppendData(bytes[..fromInput]);
+        bytes[fromInput..].CopyTo(_tail.AsSpan(_length));
+        _length += bytes.Length - fromInput;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) _hash.Dispose();
+        base.Dispose(disposing);
     }
 
     public override void Flush() { }

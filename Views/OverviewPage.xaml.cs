@@ -164,16 +164,19 @@ public sealed partial class OverviewPage : Page
         _work = null;
     }
 
+    private int _avatarRevision = -1;
+
     private void Sync()
     {
         if (!_loaded) return;
         var state = _context.State;
         var player = state.PlayerName;
-        Greeting.Text = string.IsNullOrWhiteSpace(player) ? "设置玩家名" :
+        Greeting.Text = string.IsNullOrWhiteSpace(player) ? "选择玩家档案" :
             _home.Style == 2 ? player : $"{Hello}，{player}";
         var avatar = _context.AvatarPath ?? Asset("HomeAvatar");
-        if (avatar != _avatar)
+        if (avatar != _avatar || _avatarRevision != _context.AvatarRevision)
         {
+            _avatarRevision = _context.AvatarRevision;
             _avatar = avatar;
             PlayerAvatar.Source = UiHelpers.LoadBitmap(avatar) ?? UiHelpers.LoadBitmap(Asset("HomeAvatar"));
         }
@@ -204,7 +207,7 @@ public sealed partial class OverviewPage : Page
         {
             var cancelling = _context.Phase == GameRunPhase.Cancelling;
             title = _context.PhaseText;
-            action = cancelling ? "正在取消" : _showCancel ? "取消启动" : title;
+            action = cancelling ? "正在取消" : _showCancel ? "取消启动" : "正在启动";
             icon = cancelling || !_showCancel ? "\uE769" : "\uE711";
         }
         else if (Running)
@@ -218,14 +221,19 @@ public sealed partial class OverviewPage : Page
         else if (_loadingVersion) { title = "正在读取启动配置"; action = "请稍候"; icon = "\uE769"; }
         else if (_hasJournal) { title = "上次更新中断"; action = "恢复更新"; icon = "\uE777"; }
         else if (_version == null) { title = "启动环境不完整"; action = "修复启动环境"; icon = "\uE90F"; }
-        else if (string.IsNullOrWhiteSpace(GameIdentity)) { title = "请先设置游戏身份"; action = "设置游戏身份"; icon = "\uE77B"; }
+        else if (string.IsNullOrWhiteSpace(GameIdentity)) { title = "请先选择玩家档案"; action = "选择玩家档案"; icon = "\uE77B"; }
         else if (string.IsNullOrEmpty(java) || !File.Exists(java)) { title = "没有找到 Java"; action = "配置 Java"; icon = "\uE713"; }
-        else { title = "就绪"; action = "启动游戏"; icon = "\uE768"; }
+        else { title = "就绪"; action = "开始游戏"; icon = "\uE768"; }
         if (!_context.StartingGame) _leftPlay = _showCancel = false;
         AutomationProperties.SetName(Play, _context.StartingGame ? $"{action}，按 Esc 取消启动" : action);
         Status.Text = title;
         Light.Fill = Color(Launchable || Running ? 0x72efbdU : 0xffd585U);
-        PlayText.Text = action;
+        PlayText.Text = _context.StartingGame ? "正在启动" : "开始游戏";
+        ToolTipService.SetToolTip(Play, action);
+        GameProgress.Visibility = _context.StartingGame ? Visibility.Visible : Visibility.Collapsed;
+        GameProgress.IsIndeterminate = _context.StartingGame && _context.LaunchProgressPercent == null;
+        GameProgress.Value = _context.LaunchProgressPercent ?? 0;
+        Profile.IsEnabled = !_context.SessionActive && !state.Busy;
         PlayIcon.Glyph = icon;
         Play.IsEnabled = _context.StartingGame ? _context.Phase != GameRunPhase.Cancelling : !state.Busy && !_loadingVersion;
         GearButton.IsEnabled = !_context.StartingGame && !Running && !state.Busy;
@@ -266,7 +274,7 @@ public sealed partial class OverviewPage : Page
         if (!_context.State.Client.Exists) { AppServices.Navigate("install"); return; }
         if (_hasJournal) { AppServices.Navigate("client"); return; }
         if (_version == null) { AppServices.Navigate("install"); return; }
-        if (string.IsNullOrWhiteSpace(GameIdentity)) { _quickFlyout?.ShowAt(GearButton); return; }
+        if (string.IsNullOrWhiteSpace(GameIdentity)) { PlayerCardTapped(Profile, e); return; }
         var config = ConfigStore.Current;
         var java = string.IsNullOrWhiteSpace(config.GameJavaPath) ? _version.JavaPath : config.GameJavaPath;
         if (string.IsNullOrEmpty(java) || !File.Exists(java)) { AppServices.Navigate("java"); return; }
@@ -275,8 +283,7 @@ public sealed partial class OverviewPage : Page
 
     private async void Start(HomeServer? server, string? world = null)
     {
-        if (_quickFlyout?.IsOpen == true || _identityPending) SaveQuickIdentity();
-        if (_identityPending) { _quickFlyout?.ShowAt(GearButton); Warn("请先确认并保存游戏身份。"); return; }
+        if (string.IsNullOrWhiteSpace(GameIdentity)) { PlayerCardTapped(Profile, new RoutedEventArgs()); return; }
         if (_memorySaveFailed) { _quickFlyout?.ShowAt(GearButton); Warn("请先确认并保存最大内存。"); return; }
         _leftPlay = server != null || world != null;
         _showCancel = false;
@@ -312,7 +319,7 @@ public sealed partial class OverviewPage : Page
     private void UpdateLogView()
     {
         if (!_loaded) return;
-        var showLogs = _context.StartingGame || Running;
+        var showLogs = _context.Phase == GameRunPhase.Launching || Running;
         WelcomeStack.Visibility = showLogs ? Visibility.Collapsed : Visibility.Visible;
         LogPanel.Visibility = showLogs ? Visibility.Visible : Visibility.Collapsed;
         if (!showLogs) { _shownLogVersion = -1; return; }

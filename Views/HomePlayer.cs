@@ -9,33 +9,15 @@ public sealed partial class OverviewPage
 {
     private void CheckManagerClicked(object sender, RoutedEventArgs e) => AppServices.Navigate("client");
 
-    private async void PlayerCardTapped(object sender, RoutedEventArgs e)
+    internal void ShowProfiles() => PlayerCardTapped(Profile, new RoutedEventArgs());
+
+    private void PlayerCardTapped(object sender, RoutedEventArgs e)
     {
-        var box = new TextBox
+        if (_context.State.Busy || _context.SessionActive) return;
+        PlayerProfileDialogs.Show(Profile, _context, async () =>
         {
-            Text = _context.State.PlayerName,
-            PlaceholderText = "Minecraft 玩家名",
-            MaxLength = 32,
-        };
-        var panel = new StackPanel { Spacing = 8 };
-        panel.Children.Add(new TextBlock
-        {
-            Text = "玩家名保存在管理器配置中，用于启动游戏、欢迎语和头像。",
-            TextWrapping = TextWrapping.Wrap,
+            await _context.LoadAvatarAsync();
+            Sync();
         });
-        panel.Children.Add(box);
-        var dialog = new ContentDialog
-        {
-            Title = "设置玩家名",
-            Content = panel,
-            PrimaryButtonText = "保存",
-            CloseButtonText = "取消",
-            DefaultButton = ContentDialogButton.Primary,
-            XamlRoot = XamlRoot,
-        };
-        if (await dialog.ShowAsync() == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(box.Text))
-        {
-            await _context.SavePlayerAsync(box.Text.Trim());
-        }
     }
 }

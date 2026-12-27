@@ -9,7 +9,6 @@ public sealed partial class LaunchPage : Page
 {
     private readonly ManagerContext _context;
     private MinecraftVersion? _version;
-    private bool _identityBuilt;
     private bool _perfBuilt;
     private bool _readingRuntime;
     private int _javaRequest;
@@ -17,7 +16,6 @@ public sealed partial class LaunchPage : Page
     internal void FocusSetting(string section)
     {
         if (section == "java") JavaDetails.IsExpanded = true;
-        if (section == "identity") IdentityExpander.IsExpanded = true;
         Control? target = section switch
         {
             "java" => JavaInput,
@@ -25,7 +23,6 @@ public sealed partial class LaunchPage : Page
             "fullscreen" => Fullscreen,
             "size" => OverrideSize,
             "proxy" => ProxyOnStart,
-            "identity" => IdentityExpander,
             _ => null
         };
         if (target == null) return;
@@ -195,7 +192,6 @@ public sealed partial class LaunchPage : Page
         {
             _context.GameChanged += SyncLaunch;
             if (!LaunchInfo.IsOpen) RuntimeStatus.Text = "自动保存";
-            if (!_identityBuilt) { BuildIdentity(); _identityBuilt = true; }
             if (!_perfBuilt) { BuildPerformance(); _perfBuilt = true; }
             RefreshPage();
             SyncLaunch();
@@ -209,7 +205,7 @@ public sealed partial class LaunchPage : Page
         var config = ConfigStore.Current;
         var account = PlayerAccountService.Current;
         var mode = account.Mode switch { "microsoft" => "正版", "thirdparty" => "第三方", _ => "离线" };
-        PlayerText.Text = account.LoggedIn ? $"游戏身份  {account.Name} · {mode}" : "游戏身份  未登录";
+        PlayerText.Text = account.LoggedIn ? $"当前档案  {account.Name} · {mode}" : "请在首页选择玩家档案";
         _version = MinecraftLauncher.GetClientVersion(_context.State.ClientPath);
         SelectedVersionText.Text = _version?.Name ?? "未找到客户端，请先安装";
         _readingRuntime = true;
@@ -230,7 +226,6 @@ public sealed partial class LaunchPage : Page
         finally { _readingRuntime = false; }
         ShowJava(_version, config.GameJavaPath);
         ApplyPackIcon();
-        UpdateIdentity();
     }
 
     private void RefreshClicked(object sender, RoutedEventArgs e) => RefreshPage();
@@ -256,7 +251,7 @@ public sealed partial class LaunchPage : Page
         if (!PlayerAccountService.Current.LoggedIn)
         {
             LaunchInfo.Severity = InfoBarSeverity.Warning;
-            LaunchInfo.Message = "请先登录玩家身份。";
+            LaunchInfo.Message = "请先在首页选择玩家档案。";
             LaunchInfo.IsOpen = true;
             return;
         }
@@ -282,7 +277,7 @@ public sealed partial class LaunchPage : Page
     private void SyncLaunch()
     {
         var locked = _context.SessionActive;
-        IdentityOptions.IsEnabled = InstallAction.IsEnabled = MemoryInput.IsEnabled = JavaDetails.IsEnabled =
+        InstallAction.IsEnabled = MemoryInput.IsEnabled = JavaDetails.IsEnabled =
             ProxyOnStart.IsEnabled = !locked;
         ExtraJvmBox.IsReadOnly = locked;
         InitialMemory.IsEnabled = OverrideSize.IsEnabled = Fullscreen.IsEnabled = !locked;

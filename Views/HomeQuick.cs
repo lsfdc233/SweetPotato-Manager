@@ -13,11 +13,7 @@ public sealed partial class OverviewPage
     }
 
     private Flyout? _quickFlyout;
-    private Button? _applyIdentity;
     private bool _memorySaveFailed;
-    private bool _identityPending;
-    private TextBox? _quickIdentity;
-    private TextBlock? _quickIdentityHint;
     private Slider? _quickMemory;
     private TextBox? _quickMemoryBox;
     private TextBlock? _quickMemoryText;
@@ -30,25 +26,6 @@ public sealed partial class OverviewPage
     {
         var panel = new StackPanel { Spacing = 10, Padding = new Thickness(16), Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent) };
         panel.Children.Add(Label("快捷设置", 16, true));
-
-        panel.Children.Add(Caption("游戏身份"));
-        _quickIdentity = new TextBox { PlaceholderText = "Minecraft 玩家名", MaxLength = 16 };
-        var apply = _applyIdentity = new Button { Content = "应用", MinWidth = 58 };
-        _quickIdentity.LostFocus += (_, _) => SaveQuickIdentity();
-        apply.Click += (_, _) => SaveQuickIdentity();
-        _quickIdentity.KeyDown += (_, e) =>
-        {
-            if (e.Key == Windows.System.VirtualKey.Enter) SaveQuickIdentity();
-        };
-        var identityRow = new Grid { ColumnSpacing = 6 };
-        identityRow.ColumnDefinitions.Add(new ColumnDefinition());
-        identityRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        identityRow.Children.Add(_quickIdentity);
-        Grid.SetColumn(apply, 1);
-        identityRow.Children.Add(apply);
-        panel.Children.Add(identityRow);
-        _quickIdentityHint = Caption("独立于管理器登录身份；修改离线名称会改变离线 UUID。");
-        panel.Children.Add(_quickIdentityHint);
 
         var memoryHeader = Pair(Label("最大内存", 13, true), new TextBlock { VerticalAlignment = VerticalAlignment.Center, FontSize = 12 });
         _quickMemoryText = (TextBlock)((Grid)memoryHeader).Children[1];
@@ -121,16 +98,11 @@ public sealed partial class OverviewPage
             viewport.Width = Math.Min(368, Math.Max(180, XamlRoot.Size.Width - 48));
             viewport.MaxHeight = Math.Max(128, XamlRoot.Size.Height - 96);
             viewport.ChangeView(null, 0, null, true);
-            if (!_memorySaveFailed && !_identityPending) RefreshQuickSettings();
+            if (!_memorySaveFailed) RefreshQuickSettings();
             else if (_memorySaveFailed) _quickMemoryBox?.Focus(FocusState.Programmatic);
-        };
-        _quickFlyout.Opened += (_, _) =>
-        {
-            if (_identityPending || string.IsNullOrWhiteSpace(GameIdentity)) _quickIdentity.Focus(FocusState.Programmatic);
         };
         _quickFlyout.Closing += (_, _) =>
         {
-            SaveQuickIdentity();
             SaveQuickMemoryBox();
         };
         GearButton.Flyout = _quickFlyout;
@@ -147,12 +119,6 @@ public sealed partial class OverviewPage
         try
         {
             var c = ConfigStore.Current;
-            var offline = PlayerAccountService.Current.Mode == "offline";
-            if (_quickIdentity != null) { if (!_identityPending) _quickIdentity.Text = GameIdentity; _quickIdentity.IsReadOnly = !offline; }
-            if (_applyIdentity != null) _applyIdentity.IsEnabled = offline;
-            if (_quickIdentityHint != null) _quickIdentityHint.Text = offline
-                ? "仅修改游戏身份，离线 UUID 会随名称改变。"
-                : "在线身份请前往「启动设置」切换，管理器登录状态不受影响。";
             if (_quickMemory != null) _quickMemory.Value = Math.Clamp(c.MemoryMb, 512, 65536);
             if (_quickMemoryBox != null) _quickMemoryBox.Text = c.MemoryMb.ToString();
             if (_quickMemoryText != null) _quickMemoryText.Text = Math.Clamp(c.MemoryMb, 512, 65536) + " MB";
@@ -199,21 +165,6 @@ public sealed partial class OverviewPage
         if (!string.IsNullOrWhiteSpace(selectedPath) && !seen.Contains(Path.GetFullPath(selectedPath)))
             result.Add(new JavaChoice("手动指定 · " + Path.GetFileName(Path.GetDirectoryName(selectedPath) ?? selectedPath), selectedPath));
         return result;
-    }
-
-    private void SaveQuickIdentity()
-    {
-        if (_quickSync || _context.SessionActive || _quickIdentity == null || _quickIdentity.IsReadOnly) return;
-        var name = _quickIdentity.Text.Trim();
-        var old = GameIdentity;
-        _identityPending = name != old;
-        if (!_identityPending) return;
-        try { PlayerAccountService.RenameOffline(name); }
-        catch (Exception ex) { Warn("游戏身份未能保存：" + ex.Message); return; }
-        _identityPending = false;
-        _context.AddLog("快捷设置：游戏身份 " + (old == name ? name : old + " → " + name));
-        if (old != name) Warn("游戏身份已切换；离线 UUID 将随名称变化，管理器登录身份不受影响。");
-        UpdateActions();
     }
 
     private void SaveQuickMemory()

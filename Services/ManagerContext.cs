@@ -45,7 +45,7 @@ public sealed partial class ManagerContext
     public async Task InitializeAsync(string? explicitClient)
     {
         var config = await Task.Run(() => ConfigStore.Current);
-        State.PlayerName = config.PlayerName;
+        await LoadAvatarAsync();
         var configClient = config.ClientPath;
         var client = AppEnvironment.ResolveClient(explicitClient ?? configClient);
         if (!string.IsNullOrWhiteSpace(client))
@@ -55,7 +55,6 @@ public sealed partial class ManagerContext
         }
         State.ClientPath = client ?? "";
 
-        _ = LoadAvatarAsync();
         await RefreshClientAsync();
         AddLog("配置文件：" + ConfigStore.ConfigFile);
         AddLog("客户端：" + (string.IsNullOrWhiteSpace(client) ? "未找到" : client));
@@ -65,12 +64,24 @@ public sealed partial class ManagerContext
         }
     }
 
+    public int AvatarRevision { get; private set; }
+
     public async Task LoadAvatarAsync()
     {
-        var name = State.PlayerName;
-        var path = await PlayerService.LoadAvatarAsync(name);
-        if (State.PlayerName != name) return;
-        AvatarPath = path ?? PlayerService.FallbackAvatar();
+        var account = await Task.Run(() => PlayerAccountService.Current);
+        var avatar = await Task.Run(() => PlayerAccountService.GetCachedAvatarPath(account));
+        if (PlayerAccountService.Current != account) return;
+        // 旧服务器令牌只能用于签发时的玩家，切换或删除档案后不能再复用。
+        if (ConfigStore.Current.PlayerName != account.Name)
+            ConfigStore.Update(c =>
+            {
+                c.PlayerName = account.Name;
+                c.ServerCookie = "";
+                c.ServerCookieExpiresAt = "";
+            });
+        AvatarPath = avatar;
+        AvatarRevision++;
+        State.PlayerName = account.Name;
         StateChanged?.Invoke();
     }
 
@@ -201,32 +212,6 @@ public sealed partial class ManagerContext
             return true;
         }
         finally { State.Busy = false; }
-    }
-
-    public async Task<bool> SavePlayerAsync(string name)
-    {
-        try
-        {
-            var previous = ConfigStore.Current.PlayerName;
-            PlayerService.SavePlayerName(name);
-            if (!string.Equals(previous?.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase))
-            {
-                ConfigStore.Update(c =>
-                {
-                    c.ServerCookie = "";
-                    c.ServerCookieExpiresAt = "";
-                });
-            }
-            State.PlayerName = name.Trim();
-            await LoadAvatarAsync();
-            AddLog("玩家名已保存：" + State.PlayerName);
-            return true;
-        }
-        catch (Exception e)
-        {
-            AddLog("保存玩家名失败：" + e.Message);
-            return false;
-        }
     }
 
     public void TogglePcl(bool lockConfig)

@@ -22,6 +22,7 @@ public sealed class PlayerAccount
     public string SkinUrl { get; set; } = "";
     public string SkinVariant { get; set; } = "classic";
     public string CapeUrl { get; set; } = "";
+    [JsonPropertyName("skin")]
     public string SkinFile { get; set; } = "";
     public string AvatarFile { get; set; } = "";
     public string CapeFile { get; set; } = "";
@@ -31,28 +32,28 @@ public sealed class PlayerAccount
 }
 
 /// <summary>
-/// 玩家身份的持久化与统一入口。登录信息保存在 Config/account.json（不写入日志）。
+/// 登录和启动统一使用已选择的档案。敏感信息不写入日志。
 /// 参考 PCL-CE 的 ProfileService + 各认证 Provider 分工：OAuth/兑换/第三方协议在 Auth* 服务里，
 /// 这里负责保存、刷新令牌、重试 401、更新皮肤缓存以及给界面提供友好方法。
 /// </summary>
-public static class PlayerAccountService
+public static partial class PlayerAccountService
 {
     private static readonly object Sync = new();
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         WriteIndented = true,
         PropertyNameCaseInsensitive = true,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
     private static PlayerAccount? _current;
-    private static string AccountFile => Path.Combine(ConfigStore.ConfigDirectory, "account.json");
 
     public static PlayerAccount Current
     {
         get
         {
-            lock (Sync) return _current ??= Load();
+            lock (Sync) return Editing.Value?.Account ?? (_current ??= Load());
         }
     }
 
@@ -65,124 +66,28 @@ public static class PlayerAccountService
         _ => "offline",
     };
 
-    private static PlayerAccount Load()
-    {
-        try
-        {
-            if (File.Exists(AccountFile))
-            {
-                var loaded = JsonSerializer.Deserialize<PlayerAccount>(File.ReadAllText(AccountFile), JsonOptions);
-                if (loaded != null)
-                {
-                    loaded.Mode = NormalizeMode(loaded.Mode);
-                    loaded.Name = Clean(loaded.Name);
-                    loaded.Uuid = Clean(loaded.Uuid);
-                    loaded.AccessToken = Clean(loaded.AccessToken);
-                    loaded.ClientToken = Clean(loaded.ClientToken);
-                    loaded.Server = Clean(loaded.Server);
-                    loaded.ServerName = Clean(loaded.ServerName);
-                    loaded.RefreshToken = Clean(loaded.RefreshToken);
-                    loaded.SkinUrl = Clean(loaded.SkinUrl);
-                    loaded.SkinVariant = Clean(loaded.SkinVariant).Equals("slim", StringComparison.OrdinalIgnoreCase)
-                        ? "slim"
-                        : "classic";
-                    loaded.CapeUrl = Clean(loaded.CapeUrl);
-                    loaded.SkinFile = Clean(loaded.SkinFile);
-                    loaded.AvatarFile = Clean(loaded.AvatarFile);
-                    loaded.CapeFile = Clean(loaded.CapeFile);
-                    return loaded;
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            AppEnvironment.Log("读取账号信息失败：" + ex.Message);
-        }
-        // 仅首次初始化沿用原玩家名。主动退出的空账号应保持空白，不再回退到管理器身份。
-        var config = ConfigStore.Current;
-        var name = Clean(config.GamePlayerName);
-        if (name.Length == 0 && !File.Exists(AccountFile)) name = Clean(config.PlayerName);
-        return new PlayerAccount { Mode = "offline", Name = name, Uuid = name.Length == 0 ? "" : OfflineUuid(name) };
-    }
-
-    public static void Save()
-    {
-        lock (Sync) SaveCore(Current);
-    }
-
-    private static void SaveCore(PlayerAccount account)
-    {
-        Directory.CreateDirectory(ConfigStore.ConfigDirectory);
-        var json = JsonSerializer.Serialize(account, JsonOptions);
-        var file = AccountFile;
-        var temp = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        var backup = File.Exists(file) ? temp + ".previous" : null;
-        try
-        {
-            File.WriteAllText(temp, json, new UTF8Encoding(false));
-            for (var attempt = 0; ; attempt++)
-            {
-                try
-                {
-                    if (backup == null) File.Move(temp, file);
-                    else File.Replace(temp, file, backup);
-                    break;
-                }
-                catch (IOException) when (attempt < 4)
-                {
-                    Thread.Sleep(60);
-                }
-            }
-        }
-        finally
-        {
-            try { if (File.Exists(temp)) File.Delete(temp); } catch { }
-        }
-        // account.json is authoritative. Retain its previous bytes until the YAML mirror commits.
-        try
-        {
-            if (ConfigStore.Current.GamePlayerName != account.Name)
-                ConfigStore.Update(config => config.GamePlayerName = account.Name);
-        }
-        catch (Exception saveError)
-        {
-            try
-            {
-                if (backup == null) File.Delete(file);
-                else File.Move(backup, file, true);
-            }
-            catch (Exception rollbackError)
-            {
-                _current = null;
-                throw new AggregateException("配置保存失败，账号回滚失败，请检查配置目录。", saveError, rollbackError);
-            }
-            throw;
-        }
-        _current = account;
-        if (backup != null)
-        {
-            try { File.Delete(backup); }
-            catch (Exception ex) { AppEnvironment.Log("清理账号临时备份失败：" + ex.Message); }
-        }
-    }
-
     public static void RenameOffline(string name)
     {
         lock (Sync)
         {
-            if (Current.Mode != "offline") throw new InvalidOperationException("在线账号请在启动设置中切换。");
-            if (!System.Text.RegularExpressions.Regex.IsMatch(name, "^[A-Za-z0-9_]{1,16}$"))
-                throw new ArgumentException("游戏身份需为 1 至 16 位字母、数字或下划线。");
-            if (Current.Name != name) SetOffline(name);
+            if (Current.Mode != "offline") throw new InvalidOperationException("请先选择离线档案。");
+            ValidateOffline(name);
+            if (Current.Name == name) return;
+            var next = Current.Copy();
+            next.Name = name;
+            next.Uuid = OfflineUuid(name);
+            SaveCore(next, Current.Name);
         }
     }
 
     public static void SetOffline(string name)
     {
-        name = (name ?? "").Trim();
+        name = Clean(name);
+        ValidateOffline(name);
         lock (Sync)
         {
-            // 写入失败时保留原账号（包括原在线凭据）。
+            _ = Current;
+            if (File.Exists(ArchivePath(name))) throw new IOException("已有同名玩家档案，请选择已有档案。");
             SaveCore(new PlayerAccount { Mode = "offline", Name = name, Uuid = OfflineUuid(name) });
         }
     }
@@ -191,12 +96,7 @@ public static class PlayerAccountService
     {
         lock (Sync)
         {
-            var account = Current.Copy();
-            account.Mode = "offline";
-            account.Name = "";
-            account.Uuid = "";
-            ClearCredentials(account);
-            SaveCore(account);
+            if (Current.LoggedIn) DeleteArchive(Current.Name);
         }
     }
 
@@ -223,28 +123,10 @@ public static class PlayerAccountService
                 AppEnvironment.Log("注销第三方登录令牌失败：" + ex.Message);
             }
         }
-        Logout();
-    }
-
-    private static void ClearCredentials(PlayerAccount account)
-    {
-        account.AccessToken = "";
-        account.ClientToken = "";
-        account.Server = "";
-        account.ServerName = "";
-        account.RefreshToken = "";
-        account.ExpiresAt = null;
-        ClearSkin(account);
-    }
-
-    private static void ClearSkin(PlayerAccount account)
-    {
-        account.SkinUrl = "";
-        account.SkinVariant = "classic";
-        account.CapeUrl = "";
-        account.SkinFile = "";
-        account.AvatarFile = "";
-        account.CapeFile = "";
+        lock (Sync)
+        {
+            if (ReferenceEquals(account, Current)) Logout();
+        }
     }
 
     // ---------------- 第三方 Yggdrasil ----------------
@@ -253,8 +135,8 @@ public static class PlayerAccountService
         CancellationToken ct = default)
     {
         var result = await ThirdPartyAuthService.AuthenticateAsync(server, username, password, ct).ConfigureAwait(false);
-        ApplyThirdPartyResult(result, resetSkin: true);
-        await TryUpdateSkinCacheAsync(Current, null, ct).ConfigureAwait(false);
+        var account = ApplyThirdPartyResult(result, null);
+        await TryUpdateSkinCacheAsync(account, null, ct).ConfigureAwait(false);
         return result.Name;
     }
 
@@ -266,16 +148,16 @@ public static class PlayerAccountService
             throw new AuthException("invalid_mode", "当前身份不是第三方验证账户。");
         var result = await ThirdPartyAuthService.RefreshAsync(account.Server, account.AccessToken, account.ClientToken,
             account.Uuid, account.Name, ct).ConfigureAwait(false);
-        ApplyThirdPartyResult(result, resetSkin: false);
-        await TryUpdateSkinCacheAsync(Current, null, ct).ConfigureAwait(false);
+        ApplyThirdPartyResult(result, account);
         return result.Name;
     }
 
-    private static void ApplyThirdPartyResult(ThirdPartyAccountInfo result, bool resetSkin)
+    private static PlayerAccount ApplyThirdPartyResult(ThirdPartyAccountInfo result, PlayerAccount? previous)
     {
         lock (Sync)
         {
-            var account = Current.Copy();
+            if (previous != null) RequireCurrent(previous);
+            var account = previous?.Copy() ?? new PlayerAccount();
             account.Mode = "thirdparty";
             account.Server = result.Server;
             account.ServerName = result.ServerName;
@@ -285,8 +167,8 @@ public static class PlayerAccountService
             account.ClientToken = result.ClientToken;
             account.RefreshToken = "";
             account.ExpiresAt = null;
-            if (resetSkin) ClearSkin(account);
-            SaveCore(account);
+            SaveCore(account, previous?.Name);
+            return account;
         }
     }
 
@@ -314,8 +196,8 @@ public static class PlayerAccountService
     {
         var result = await MicrosoftAuthService.ExchangeToMinecraftAsync(oauth, progress, ct).ConfigureAwait(false);
         progress?.Report("正在保存登录信息…");
-        ApplyMicrosoftResult(result, resetSkin: true);
-        await TryUpdateSkinCacheAsync(Current, result.Profile, ct).ConfigureAwait(false);
+        var account = ApplyMicrosoftResult(result, null);
+        await TryUpdateSkinCacheAsync(account, result.Profile, ct).ConfigureAwait(false);
         progress?.Report("登录完成。");
         return result.Name;
     }
@@ -330,16 +212,16 @@ public static class PlayerAccountService
             throw new AuthException("invalid_grant", "没有保存 Microsoft 刷新令牌，请退出登录后重新登录。");
         var oauth = await MicrosoftAuthService.RefreshOAuthAsync(account.RefreshToken, ct).ConfigureAwait(false);
         var result = await MicrosoftAuthService.ExchangeToMinecraftAsync(oauth, null, ct).ConfigureAwait(false);
-        ApplyMicrosoftResult(result, resetSkin: false);
-        await TryUpdateSkinCacheAsync(Current, result.Profile, ct).ConfigureAwait(false);
+        ApplyMicrosoftResult(result, account);
         return result.Name;
     }
 
-    private static void ApplyMicrosoftResult(MinecraftLoginResult result, bool resetSkin)
+    private static PlayerAccount ApplyMicrosoftResult(MinecraftLoginResult result, PlayerAccount? previous)
     {
         lock (Sync)
         {
-            var account = Current.Copy();
+            if (previous != null) RequireCurrent(previous);
+            var account = previous?.Copy() ?? new PlayerAccount();
             account.Mode = "microsoft";
             account.Name = result.Name;
             account.Uuid = result.Uuid;
@@ -349,15 +231,8 @@ public static class PlayerAccountService
             account.ServerName = "";
             if (!string.IsNullOrWhiteSpace(result.RefreshToken)) account.RefreshToken = result.RefreshToken;
             account.ExpiresAt = result.ExpiresAt;
-            if (resetSkin) ClearSkin(account);
-            var activeSkin = result.Profile?.ActiveSkin;
-            var activeCape = result.Profile?.ActiveCape;
-            account.SkinUrl = activeSkin?.Url ?? "";
-            account.SkinVariant = string.Equals(activeSkin?.Variant, "slim", StringComparison.OrdinalIgnoreCase)
-                ? "slim"
-                : "classic";
-            account.CapeUrl = activeCape?.Url ?? "";
-            SaveCore(account);
+            SaveCore(account, previous?.Name);
+            return account;
         }
     }
 
@@ -368,7 +243,7 @@ public static class PlayerAccountService
         if (mode == "microsoft") return await RefreshMicrosoftAsync(ct).ConfigureAwait(false);
         if (mode == "thirdparty") return await RefreshThirdPartyAsync(ct).ConfigureAwait(false);
         var name = Current.Name;
-        SetOffline(name);
+        RenameOffline(name);
         return name;
     }
 
@@ -432,8 +307,7 @@ public static class PlayerAccountService
             (string.IsNullOrWhiteSpace(account.Server) || string.IsNullOrWhiteSpace(account.Uuid))) return;
         if (AuthSkinService.GetCachedAvatarPath(account) is not null) return;
         var profile = await FetchProfileAsync(account, ct).ConfigureAwait(false);
-        await AuthSkinService.UpdateCacheAsync(account, profile, skin: true, cape: true, ct).ConfigureAwait(false);
-        Save();
+        await UpdateTextureAsync(account, profile, true, true, ct).ConfigureAwait(false);
     }
 
     /// <summary>重新向服务器拉取档案并下载皮肤，生成新的皮肤缓存与头像。</summary>
@@ -444,8 +318,7 @@ public static class PlayerAccountService
             throw new AuthException("offline", "离线身份没有在线皮肤。");
         if (account.Mode == "thirdparty") ThirdPartyAuthService.NormalizeServer(account.Server);
         var profile = await FetchProfileAsync(account, ct).ConfigureAwait(false);
-        await AuthSkinService.UpdateCacheAsync(account, profile, skin: true, cape: false, ct).ConfigureAwait(false);
-        Save();
+        await UpdateTextureAsync(account, profile, true, false, ct).ConfigureAwait(false);
         return profile;
     }
 
@@ -457,8 +330,7 @@ public static class PlayerAccountService
             throw new AuthException("offline", "离线身份没有在线披风。");
         if (account.Mode == "thirdparty") ThirdPartyAuthService.NormalizeServer(account.Server);
         var profile = await FetchProfileAsync(account, ct).ConfigureAwait(false);
-        await AuthSkinService.UpdateCacheAsync(account, profile, skin: false, cape: true, ct).ConfigureAwait(false);
-        Save();
+        await UpdateTextureAsync(account, profile, false, true, ct).ConfigureAwait(false);
         return profile;
     }
 
@@ -476,8 +348,7 @@ public static class PlayerAccountService
             return true;
         }, ct).ConfigureAwait(false);
         var profile = await FetchProfileAsync(account, ct).ConfigureAwait(false);
-        await AuthSkinService.UpdateCacheAsync(account, profile, skin: true, cape: true, ct).ConfigureAwait(false);
-        Save();
+        await UpdateTextureAsync(account, profile, true, true, ct).ConfigureAwait(false);
         return profile;
     }
 
@@ -494,8 +365,7 @@ public static class PlayerAccountService
             return true;
         }, ct).ConfigureAwait(false);
         var profile = await FetchProfileAsync(account, ct).ConfigureAwait(false);
-        await AuthSkinService.UpdateCacheAsync(account, profile, skin: false, cape: true, ct).ConfigureAwait(false);
-        Save();
+        await UpdateTextureAsync(account, profile, false, true, ct).ConfigureAwait(false);
         return profile;
     }
 
@@ -513,13 +383,16 @@ public static class PlayerAccountService
     {
         if (Current.Mode != "microsoft")
             throw new AuthException("invalid_mode", "只有 Microsoft 正版账户支持修改正版玩家名。");
+        var initial = Current;
+        ValidateAvailableName(name, initial.Name);
         var updated = await WithMicrosoftTokenAsync(
             (token, tokenCt) => MicrosoftAccountService.RenameAsync(token, name, tokenCt), ct).ConfigureAwait(false);
         lock (Sync)
         {
+            RequireCurrent(initial);
             var account = Current.Copy();
             account.Name = updated;
-            SaveCore(account);
+            SaveCore(account, Current.Name);
         }
         return updated;
     }
@@ -671,12 +544,11 @@ public static class PlayerAccountService
         try
         {
             profile ??= await FetchProfileAsync(account, ct).ConfigureAwait(false);
-            await AuthSkinService.UpdateCacheAsync(account, profile, skin: true, cape: true, ct).ConfigureAwait(false);
-            Save();
+            await UpdateTextureAsync(account, profile, true, true, ct).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
-            AppEnvironment.Log("更新皮肤缓存失败：" + ex.Message);
+            AppEnvironment.Log("更新皮肤缓存失败：" + ex.GetType().Name);
         }
     }
 

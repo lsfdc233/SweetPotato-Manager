@@ -8,6 +8,52 @@ var folder = Directory.CreateTempSubdirectory("sp-test-");
 var root = folder.FullName;
 try
 {
+    if (args is ["--verify-install", var installDir, var stateRoot])
+    {
+        typeof(ConfigStore).GetField("_configDirectory", System.Reflection.BindingFlags.NonPublic |
+            System.Reflection.BindingFlags.Static)!.SetValue(null, Path.GetFullPath(stateRoot));
+        int lastPhase = -1;
+        var installed = await new ClientService().InstallAsync(installDir, Console.WriteLine, (n, phase) =>
+        {
+            if (lastPhase == n) return;
+            Console.WriteLine($"{n}% {phase}");
+            lastPhase = n;
+        });
+        if (!installed || ConfigStore.Current.ClientPath != installDir) throw new IOException("Install failed");
+        return;
+    }
+    if (args is ["--verify-launch", var smokeDir, var smokeJava, var heap])
+    {
+        var v = MinecraftLauncher.GetClientVersion(smokeDir) ?? throw new IOException("Invalid test instance");
+        await MinecraftLauncher.InstallRuntimeAsync(v, smokeJava, (n, step) => Console.WriteLine($"{n}% {step}"), default);
+        var ready = MinecraftLauncher.Prepare(v, "SpcmTest", ConfigStore.ParseLaunchMemory(heap), smokeJava);
+        if (!ready.Success) throw new InvalidDataException(ready.Diagnostics.FailureLabel);
+        using var gameProcess = MinecraftLauncher.Start(ready, line => Console.WriteLine(ManagerContext.RedactLog(line)));
+        Console.WriteLine("PID=" + gameProcess.Id);
+        await gameProcess.WaitForExitAsync();
+        Console.WriteLine("exit=" + gameProcess.ExitCode);
+        Environment.ExitCode = gameProcess.ExitCode;
+        return;
+    }
+    if (args is ["--verify-neoforge", var versionFolder, var jvm])
+    {
+        var nfInstance = MinecraftLauncher.GetClientVersion(versionFolder) ?? throw new IOException("Invalid test instance");
+        await SweetPotatoManager.Services.Diagnostics.NeoForgeRuntime.EnsureAsync(nfInstance, jvm,
+            (n, step) => Console.WriteLine(n + "% " + step), default);
+        if (SweetPotatoManager.Services.Diagnostics.NeoForgeRuntime.Missing(nfInstance.Root) != null)
+            throw new IOException("Missing NeoForge outputs");
+        return;
+    }
+    if (args is ["--verify-fresh", var testVersion, var freshJava])
+    {
+        await LibraryRepairTests.Fresh(testVersion, freshJava);
+        return;
+    }
+    if (args is ["--verify-library", var versionJson])
+    {
+        await LibraryRepairTests.Live(root, versionJson);
+        return;
+    }
     if (args is ["--verify-release", var releases])
     {
         var index = Path.Combine(releases, ReleaseService.Index);
@@ -94,6 +140,9 @@ try
         }
         return;
     }
+    await InstallTests.Run(Path.Combine(root, "install"), Check);
+    await PlayerArchiveTests.Run(Path.Combine(root, "archives"), Check);
+    await LibraryRepairTests.Run(Path.Combine(root, "library-repair"), Check);
     await ManagerUpdateTests.Run(Path.Combine(root, "manager-update"), Check);
     ConfigDraftTests.Run(Path.Combine(root, "settings"), Check);
     await SettingsTests.Run(Path.Combine(root, "settings-tests"), Check);
@@ -509,12 +558,16 @@ namespace SweetPotatoManager.Services
 {
     static class AppEnvironment
     {
+        public static string ProfileRoot => Path.Combine(ConfigStore.ConfigDirectory, "test-profile");
         public static string DataRoot => throw new InvalidOperationException("Use isolated storage");
         public static string LocalAppData => throw new InvalidOperationException("Use isolated storage");
         public static bool IsSweetPotatoClient(string path) => File.Exists(Path.Combine(path, "SweetPotatoClient.json"));
         public static string TempRoot => Path.GetTempPath();
         public static string ReadVersion(string root) => File.ReadAllText(Path.Combine(root, "version.txt"));
-        public static void WriteVersion(string root, string hash) => throw new NotSupportedException();
+        public static void WriteVersion(string root, string hash) => File.WriteAllText(Path.Combine(root, "version.txt"), hash);
+        public static string OptionsBackupDir => throw new NotSupportedException();
+        public static void SaveClientPath(string target) => ConfigStore.Update(c => c.ClientPath = target);
+        public static bool IsClientCandidate(string folder) => IsSweetPotatoClient(folder);
         public static void Log(string message) => LogSink(message);
         internal static Action<string> LogSink = Console.WriteLine;
     }

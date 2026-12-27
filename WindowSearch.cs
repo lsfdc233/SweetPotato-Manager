@@ -165,7 +165,7 @@ public sealed partial class MainWindow
         ("启动设置 › 指定窗口尺寸", "size", "分辨率 宽度 高度 resolution"),
         ("启动设置 › 最大内存与初始内存", "memory", "memory xmx xms"),
         ("启动设置 › Java 运行环境", "java", "javaw jdk"),
-        ("启动设置 › 游戏身份", "identity", "账号 离线 玩家名 正版 第三方"),
+        ("首页 › 选择玩家档案", "identity", "账号 离线 玩家名 正版 第三方"),
         ("启动设置 › 网络代理", "proxy", "proxy"),
         ("启动设置 › 本次运行与日志", "session", "log"),
         ("启动设置 › 常用选项", "common", "Minecraft options.txt"),

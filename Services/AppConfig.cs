@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Text;
-using Microsoft.Win32;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
 
@@ -9,6 +8,7 @@ namespace SweetPotatoManager.Services;
 public sealed class AppConfig
 {
     internal AppConfig Copy() => (AppConfig)MemberwiseClone();
+    public string ActiveArchive { get; set; } = "";
     public string PlayerName { get; set; } = "";
     public string ClientPath { get; set; } = "";
     public string Repository { get; set; } = AppInfo.ClientRepositoryGit;
@@ -42,6 +42,7 @@ public sealed class AppConfig
     public string ProxyEmbeddedBindIp { get; set; } = AppInfo.ProxyDnsIp;
     public bool ProxyPreferEmbedded { get; set; }
     public string GamePlayerName { get; set; } = "";
+    public string GameAssetsPath { get; set; } = "";
     public string GameJavaPath { get; set; } = "";
     public bool ProxyOnGameLaunch { get; set; }
     public string LastQuickServer { get; set; } = "";
@@ -184,12 +185,9 @@ public static class ConfigStore
             AppEnvironment.Log("读取 config.yaml 失败，将使用默认配置：" + e.Message);
         }
 
-        var legacyPlayer = LegacyEnvironment.Read("SweetPotatoClient_PlayerName");
-        var legacyClient = LegacyEnvironment.Read("SweetPotatoClient_PATH");
+        // 迁移须由用户明确选择。全新配置不继承旧玩家、设备或实例路径。
         var config = new AppConfig
         {
-            PlayerName = legacyPlayer,
-            ClientPath = legacyClient,
             Repository = AppInfo.ClientRepositoryGit,
             Branch = "main",
             ServerAddress = AppInfo.ServerAddress,
@@ -200,20 +198,8 @@ public static class ConfigStore
             ProxyDnsIp = AppInfo.ProxyDnsIp,
             ProxyEmbeddedRelays = AppInfo.ProxyEmbeddedRelays,
             ProxyEmbeddedBindIp = AppInfo.ProxyDnsIp,
-            GamePlayerName = legacyPlayer ?? "",
         };
-
-        if (!string.IsNullOrWhiteSpace(config.ClientPath))
-        {
-            LegacyMigrator.MigrateClient(config.ClientPath);
-        }
-
-        Directory.CreateDirectory(ConfigDirectory);
-        var serializer = new SerializerBuilder()
-            .WithNamingConvention(CamelCaseNamingConvention.Instance)
-            .Build();
-        File.WriteAllText(ConfigFile, serializer.Serialize(config), new UTF8Encoding(false));
-        LegacyEnvironment.DeleteAllManagerVariables();
+        Persist(config);
         return config;
     }
 
@@ -240,7 +226,6 @@ public static class ConfigStore
             config.ProxyEmbeddedRelays = AppInfo.ProxyEmbeddedRelays;
         if (string.IsNullOrWhiteSpace(config.ProxyEmbeddedBindIp)) config.ProxyEmbeddedBindIp = AppInfo.ProxyDnsIp;
         config.GamePlayerName = config.GamePlayerName?.Trim() ?? "";
-        if (string.IsNullOrWhiteSpace(config.GamePlayerName)) config.GamePlayerName = config.PlayerName;
         config.GameJavaPath = config.GameJavaPath?.Trim() ?? "";
     }
 }
@@ -254,20 +239,6 @@ public static class LegacyEnvironment
         "SweetPotatoClient_Java_PATH",
         "SweetPotatoClient_PlayerName",
     };
-
-    public static string Read(string name)
-    {
-        var value = Environment.GetEnvironmentVariable(name);
-        if (!string.IsNullOrWhiteSpace(value)) return value.Trim();
-        try
-        {
-            return (Registry.GetValue(@"HKEY_CURRENT_USER\Environment", name, null) as string)?.Trim() ?? "";
-        }
-        catch
-        {
-            return "";
-        }
-    }
 
     public static void DeleteAllManagerVariables()
     {

@@ -1,4 +1,6 @@
 using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text.Json;
 
 namespace SweetPotatoManager.Services;
@@ -47,6 +49,24 @@ public static class ThirdPartyAuthService
             Fragment = "",
         };
         return builder.Uri.ToString();
+    }
+
+    /// <summary>Yggdrasil 纹理上传，服务器不支持时保留当前皮肤。</summary>
+    internal static async Task UploadSkinAsync(PlayerAccount account, byte[] content, string fileName, bool slim, CancellationToken ct)
+    {
+        if (!Guid.TryParse(account.Uuid, out var uuid) || string.IsNullOrWhiteSpace(account.AccessToken))
+            throw new AuthException("invalid_profile", "第三方角色缺少 UUID 或授权，请重新登录。");
+        var url = NormalizeServer(account.Server) + "/api/user/profile/" + uuid.ToString("N") + "/skin";
+        using var form = new MultipartFormDataContent();
+        form.Add(new StringContent(slim ? "slim" : ""), "model");
+        var file = new ByteArrayContent(content);
+        file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        form.Add(file, "file", fileName);
+        var response = await AuthHttp.SendAsync(HttpMethod.Put, url, form, account.AccessToken, ct).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+            throw new AuthHttpException(response.StatusCode, "第三方登录已过期，请重新登录。");
+        if (response.StatusCode != HttpStatusCode.NoContent)
+            throw new AuthHttpException(response.StatusCode, $"第三方服务器未确认皮肤上传（HTTP {(int)response.StatusCode}），请检查权限或在服务器衣柜修改。");
     }
 
     public static async Task<ThirdPartyAccountInfo> AuthenticateAsync(string server, string username, string password,

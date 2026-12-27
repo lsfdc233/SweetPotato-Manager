@@ -17,8 +17,12 @@ public sealed partial class ManagerContext
 {
     internal event Action? GameChanged;
     internal Func<Task<ProxyFailureChoice>>? AskProxyFailureAsync { get; set; }
+    internal Func<Task<bool>>? ConfirmNeoForgeAsync { get; set; }
+    internal Func<string, Task<string?>>? PickAssetsAsync { get; set; }
+    internal Func<int, long, string, Task<bool>>? ConfirmLibraryRepairAsync { get; set; }
     internal Func<int, Task<bool>>? ConfirmMemoryAsync { get; set; }
     private readonly object _logSync = new();
+    private readonly HashSet<string> _javaSignals = [];
     private readonly Queue<string> _sessionLogs = new(512);
     private readonly List<string> _stageTimes = [];
     public string SessionSummary => string.Join(Environment.NewLine, _stageTimes.Append(PhaseText));
@@ -28,6 +32,7 @@ public sealed partial class ManagerContext
     public bool SessionActive => Phase != GameRunPhase.Idle;
 
     public GameRunPhase Phase { get; private set; } = GameRunPhase.Idle;
+    public int? LaunchProgressPercent { get; private set; }
     public string PhaseText { get; private set; } = "就绪";
     public string LastGameMessage { get; private set; } = "";
     public GameExitOutcome LastGameOutcome { get; private set; } = GameExitOutcome.None;
@@ -69,8 +74,8 @@ public sealed partial class ManagerContext
         var javaPath = config.GameJavaPath;
         var options = config.LaunchOptions();
         var account = PlayerAccountService.Current;
-        var gameIdentity = account.LoggedIn ? account.Name : player.Trim();
-        if (string.IsNullOrWhiteSpace(gameIdentity)) throw new InvalidOperationException("请先设置游戏身份。");
+        var gameIdentity = account.Name;
+        if (string.IsNullOrWhiteSpace(gameIdentity)) throw new InvalidOperationException("请先在首页选择玩家档案。");
         if (server?.Maintenance == true) throw new InvalidOperationException("服务器维护中。");
         string root = version.Directory;
         bool SameClient() => !string.IsNullOrWhiteSpace(State.ClientPath) &&
@@ -83,13 +88,14 @@ public sealed partial class ManagerContext
         _launchCts = cts;
         var ct = cts.Token;
         var session = ++_sessionId;
-        lock (_logSync) { _sessionLogs.Clear(); Interlocked.Increment(ref _sessionLogVersion); }
+        lock (_logSync) { _sessionLogs.Clear(); _javaSignals.Clear(); Interlocked.Increment(ref _sessionLogVersion); }
         // 摘要仅包含阶段、耗时和运行环境数字。不要拼接游戏输出、身份或路径。
         _stageTimes.Clear();
         var sw = Stopwatch.StartNew();
         void Stage(string text)
         {
             ct.ThrowIfCancellationRequested();
+            LaunchProgressPercent = null;
             var stage = $"[{sw.Elapsed.TotalSeconds:F1}s] {text}";
             _stageTimes.Add(stage);
             AppendSessionLog(stage);
@@ -106,6 +112,7 @@ public sealed partial class ManagerContext
         {
             StartingGame = true;
             Phase = GameRunPhase.Preparing;
+            LaunchProgressPercent = null;
             PhaseText = "检查客户端文件";
             LastGameMessage = "";
             LastGameOutcome = GameExitOutcome.None;
@@ -160,17 +167,9 @@ public sealed partial class ManagerContext
             // 先按 PCL-CE 的启动前规则刷新/校验登录凭据（Microsoft 用 refresh_token，第三方 validate→refresh）。
             // 缺少必要字段的账号会生成缺字段快照，由下列预检给出阻断性诊断。
             Stage("准备玩家登录身份");
-            LaunchAccount launchAccount;
-            if (account.LoggedIn)
-            {
-                launchAccount = await PlayerAccountService.PrepareLaunchAccountAsync(ct);
-                if (!string.Equals(launchAccount.Name, gameIdentity, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException("游戏身份在准备期间已更改，请确认后重新启动。");
-            }
-            else
-            {
-                launchAccount = LaunchAccount.Offline(gameIdentity);
-            }
+            var launchAccount = await PlayerAccountService.PrepareLaunchAccountAsync(ct);
+            if (!string.Equals(launchAccount.Name, gameIdentity, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("玩家档案已变更，请确认后重新启动。");
             var identityMode = launchAccount.Mode switch
             {
                 LaunchAccountModes.Microsoft => "正版",
@@ -186,6 +185,107 @@ public sealed partial class ManagerContext
             var plan = await MinecraftLauncher.PrepareAsync(version, launchAccount, memory, javaPath,
                 server?.Address, ct, world, options);
             ct.ThrowIfCancellationRequested();
+            var standalone = !MinecraftLauncher.IsManagedVersion(version.Directory);
+            if (plan.Diagnostics.Issues.Any(i => i.Kind == NeoForgeRuntime.Issue) &&
+                (standalone || ConfirmNeoForgeAsync != null && await ConfirmNeoForgeAsync()))
+            {
+                Stage("补全 NeoForge 运行环境");
+                await NeoForgeRuntime.EnsureAsync(version, javaPath, (percent, step) =>
+                    _dispatcher.TryEnqueue(() =>
+                    {
+                        if (session != _sessionId || ct.IsCancellationRequested || Phase != GameRunPhase.Preparing) return;
+                        LaunchProgressPercent = percent;
+                        PhaseText = $"{step} · {percent}%";
+                        GameChanged?.Invoke();
+                    }), ct);
+                Stage("复查 NeoForge 安装结果");
+                plan = await MinecraftLauncher.PrepareAsync(version, launchAccount, memory, javaPath,
+                    server?.Address, ct, world, options);
+            }
+            var missing = plan.Diagnostics.MissingLibraries;
+            if (missing.Count > 0 && (standalone || ConfirmLibraryRepairAsync != null &&
+                await ConfirmLibraryRepairAsync(missing.Count, missing.Sum(x => x.Size), missing[0].DirectoryRoot)))
+            {
+                Stage($"正在补全 {missing.Count} 个游戏依赖");
+                var failed = await LibraryRepair.DownloadAsync(missing, ct, progress: done =>
+                    _dispatcher.TryEnqueue(() =>
+                    {
+                        if (session != _sessionId || ct.IsCancellationRequested || Phase != GameRunPhase.Preparing) return;
+                        LaunchProgressPercent = done * 100 / missing.Count;
+                        PhaseText = $"补全游戏依赖 {done}/{missing.Count}";
+                        GameChanged?.Invoke();
+                    }));
+                if (failed > 0) AppendSessionLog($"有 {failed} 个依赖下载或校验失败，请检查网络及目录写权限。");
+                Stage("重新检查游戏依赖");
+                plan = await MinecraftLauncher.PrepareAsync(version, launchAccount, memory, javaPath,
+                    server?.Address, ct, world, options);
+                ct.ThrowIfCancellationRequested();
+            }
+            static bool NeedsAssets(LaunchPlan p) => p.Diagnostics.Issues.Any(i => i.Blocking &&
+                i.Kind is LaunchIssueKinds.AssetsIndexMissing or LaunchIssueKinds.AssetsIndexInvalid or
+                    LaunchIssueKinds.AssetMissing or LaunchIssueKinds.AssetSizeMismatch);
+            async Task TryAssetsAsync(string folder)
+            {
+                Stage("检查已有游戏资源");
+                options = options with { AssetsDirectory = folder };
+                plan = await MinecraftLauncher.PrepareAsync(version, launchAccount, memory, javaPath,
+                    server?.Address, ct, world, options);
+                ct.ThrowIfCancellationRequested();
+            }
+            if (NeedsAssets(plan))
+            {
+                var initial = plan;
+                var shared = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                    ".minecraft", "assets");
+                foreach (var folder in new[] { config.GameAssetsPath, shared }.Distinct(StringComparer.OrdinalIgnoreCase))
+                {
+                    if (string.IsNullOrEmpty(folder) || !Path.IsPathFullyQualified(folder) || !Directory.Exists(folder) ||
+                        folder.Equals(Path.Combine(version.Root, "assets"), StringComparison.OrdinalIgnoreCase)) continue;
+                    await TryAssetsAsync(folder);
+                    if (!NeedsAssets(plan)) break;
+                    plan = initial;
+                    options = options with { AssetsDirectory = null };
+                }
+            }
+            if (standalone && NeedsAssets(plan) && plan.Diagnostics.AssetIndexRepair is { } index)
+            {
+                try
+                {
+                    Stage("核对游戏资源索引");
+                    using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    timeout.CancelAfter(TimeSpan.FromSeconds(45));
+                    var pending = await Task.Run(() => index.MissingObjectsAsync(timeout.Token), ct);
+                    if (pending.Count > 0)
+                    {
+                        Stage($"补全游戏资源（共 {pending.Count} 个文件）");
+                        var failed = await LibraryRepair.DownloadAsync(pending, ct, progress: done =>
+                            _dispatcher.TryEnqueue(() =>
+                            {
+                                if (session != _sessionId || ct.IsCancellationRequested || Phase != GameRunPhase.Preparing) return;
+                                LaunchProgressPercent = done * 100 / pending.Count;
+                                PhaseText = $"补全游戏资源 {done}/{pending.Count}";
+                                GameChanged?.Invoke();
+                            }));
+                        if (failed > 0) AppendSessionLog($"有 {failed} 个资源未通过下载或校验，可以重新启动以重试。");
+                    }
+                    Stage("重新检查游戏资源");
+                    plan = await MinecraftLauncher.PrepareAsync(version, launchAccount, memory, javaPath,
+                        server?.Address, ct, world, options);
+                }
+                catch (Exception ex) when (!ct.IsCancellationRequested && ex is IOException or InvalidDataException or
+                    System.Text.Json.JsonException or System.Net.Http.HttpRequestException or UnauthorizedAccessException or OperationCanceledException)
+                {
+                    AppendSessionLog("无法自动补全游戏资源：" + ex.Message);
+                }
+                ct.ThrowIfCancellationRequested();
+            }
+            if (NeedsAssets(plan) && PickAssetsAsync != null &&
+                await PickAssetsAsync(Path.Combine(version.Root, "assets")) is { } assets)
+            {
+                ct.ThrowIfCancellationRequested();
+                await TryAssetsAsync(assets);
+                if (plan.Success) ConfigStore.Update(c => c.GameAssetsPath = assets);
+            }
             foreach (var issue in plan.Diagnostics.Issues)
                 AppendSessionLog((issue.Blocking ? "预检失败：" : "预检提醒：") + issue.Message);
             if (plan.Diagnostics.Java is { } selectedJava)
@@ -219,7 +319,11 @@ public sealed partial class ManagerContext
             Process process;
             try
             {
-                process = MinecraftLauncher.Start(plan, text => AppendSessionLog(text));
+                process = MinecraftLauncher.Start(plan, text =>
+                {
+                    lock (_logSync) FailureClassifier.CollectJavaSignals(text, _javaSignals);
+                    AppendSessionLog(text);
+                });
             }
             catch (LaunchPrecheckException)
             {
@@ -353,7 +457,9 @@ public sealed partial class ManagerContext
         try { code = process.ExitCode; } catch { }
         _stageTimes.Add($"[{sw.Elapsed.TotalSeconds:F1}s] 进程退出，退出码 {code}");
         var cancelled = ct.IsCancellationRequested;
-        Record(launch with { End = end, Code = code, Cancelled = cancelled });
+        string[]? signals;
+        lock (_logSync) signals = !cancelled && code != 0 ? _javaSignals.ToArray() : null;
+        Record(launch with { End = end, Code = code, Cancelled = cancelled, JavaSignals = signals });
         var outcome = cancelled ? GameExitOutcome.Cancelled :
             !running ? GameExitOutcome.LaunchFailed :
             code == 0 ? GameExitOutcome.Normal : GameExitOutcome.Crashed;

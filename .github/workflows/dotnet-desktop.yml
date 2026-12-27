@@ -34,18 +34,25 @@ jobs:
         shell: pwsh
         run: dotnet run --project Tests/Updates.Tests.csproj -c Release
 
-      - name: Build and check unsigned Velopack assets
+      - name: Ensure Inno Setup is available
+        shell: pwsh
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --yes --no-progress
+          }
+
+      - name: Build and check unsigned Velopack and Inno Setup assets
         shell: pwsh
         run: |
           dotnet tool install --tool-path "$env:RUNNER_TEMP/velo" vpk --version 1.2.161
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          ./build-installer.ps1 -Unsigned -VpkPath "$env:RUNNER_TEMP/velo/vpk.exe" -Output "$PWD/dist/check"
+          ./build.ps1 -Unsigned -VpkPath "$env:RUNNER_TEMP/velo/vpk.exe" -Output "$PWD/dist/check"
           if (Test-Path dist/check/releases.win-x64.json.sig) { throw 'Unexpected release signature' }
           $feed = Get-Content dist/check/releases.win-x64.json -Raw | ConvertFrom-Json -AsHashtable
           $pkg = $feed.Assets | Where-Object Type -eq Full
           if ((Get-FileHash "dist/check/$($pkg.FileName)").Hash -ne $pkg.SHA256) { throw 'Bad package hash' }
           if ($feed.SpcmTag -ne (Get-Content VERSION -Raw).Trim()) { throw 'Bad version' }
-          if (!(Test-Path dist/check/SPCM-win-x64-Setup.exe)) { throw 'Missing setup' }
+          if (!(Test-Path -LiteralPath "dist/check/SweetPotatoClient-Manager $($feed.SpcmTag).exe")) { throw 'Missing setup' }
 
       - name: Upload portable artifact
         uses: actions/upload-artifact@v4

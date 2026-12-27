@@ -49,7 +49,10 @@ internal sealed class ReleaseService : Velopack.Sources.IUpdateSource
         if (json.RootElement.TryGetProperty("SpcmBase", out var previous))
             source.DeltaBase = previous.GetString();
         var version = source.Latest.Version;
-        if (version.IsPrerelease && !preview || version.ToString() != Regex.Replace(tag[1..], @"-\d{5}(?=-|$)", ""))
+        // 与 build-installer.ps1 一致，第三段使用递增的五位构建号，去掉前导零。
+        var match = Regex.Match(tag, @"^v(\d+\.\d+)\.\d+-(\d{5})(-preview\.\d+)?\z");
+        var expected = $"{match.Groups[1].Value}.{int.Parse(match.Groups[2].Value)}{match.Groups[3].Value}";
+        if (version.IsPrerelease && !preview || version.ToString() != expected)
             throw new InvalidDataException("更新通道或版本不匹配");
         foreach (var a in feed.Assets)
             if (a.PackageId != Id || a.Version != version || !Regex.IsMatch(a.FileName, @"^SPCM-[A-Za-z0-9.-]+\.nupkg\z")

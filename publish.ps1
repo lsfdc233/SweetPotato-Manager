@@ -1,42 +1,26 @@
+#Requires -Version 7.4
 param(
+    [string]$Target = (Join-Path $PSScriptRoot 'dist/SweetPotatoClient-Manager'),
     [switch]$Zip
 )
-
-$ErrorActionPreference = "Stop"
-$Root = Split-Path -Parent $MyInvocation.MyCommand.Path
-Set-Location $Root
-
-Write-Host "Building WinUI 3 Manager..."
-dotnet build -c Release -r win-x64
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-$Source = Join-Path $Root "bin\Release\net10.0-windows10.0.19041.0\win-x64"
-$Target = Join-Path $Root "dist\SweetPotatoClient-Manager"
-
-if (Test-Path $Target) {
-    Remove-Item $Target -Recurse -Force
+$ErrorActionPreference = 'Stop'
+Set-Location $PSScriptRoot
+$Target = [IO.Path]::GetFullPath($Target)
+if (Test-Path -LiteralPath $Target) { throw "请先另存已有目录，避免覆盖用户数据：$Target" }
+New-Item -ItemType Directory -Path $Target | Out-Null
+# WinUI 的 XBF 输出需要尾部目录分隔符。
+dotnet build SweetPotatoClient-Manager.csproj -c Release -r win-x64 -o "$Target/"
+if ($LASTEXITCODE) { throw 'Build failed' }
+Copy-Item legal (Join-Path $Target 'legal') -Recurse
+$paths = Get-ChildItem -LiteralPath $Target -Force -Recurse | ForEach-Object { [IO.Path]::GetRelativePath($Target, $_.FullName) }
+if ($paths -match '(^|[\\/])(Data|Config|signing|proxy|temp)([\\/]|$)|\.(pfx|key|log|yaml|tmp)$|(^|[\\/])(home|account)\.json$') {
+    throw 'Local data found in staging directory'
 }
-New-Item -ItemType Directory -Path $Target -Force | Out-Null
-robocopy $Source $Target /MIR /XD (Join-Path $Source "Config") /NFL /NDL /NJH /NJS /NC /NS | Out-Null
-if ($LASTEXITCODE -ge 8) { exit $LASTEXITCODE }
-Remove-Item (Join-Path $Target "Config") -Recurse -Force -ErrorAction SilentlyContinue
-
-# 随包附带公开条款与隐私声明
-$Legal = Join-Path $Root "legal"
-if (Test-Path $Legal) { Copy-Item $Legal (Join-Path $Target "legal") -Recurse -Force }
-
-$Size = [math]::Round(((Get-ChildItem $Target -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), 2)
-$Count = (Get-ChildItem $Target -Recurse -File | Measure-Object).Count
-Write-Host "Output: $Target"
-Write-Host "Size: $Size MB / $Count files"
-
+foreach ($name in 'App.xbf','MainWindow.xbf','Views/LaunchPage.xbf','SweetPotato Manager.exe','Recovery.exe') {
+    if (!(Test-Path -LiteralPath (Join-Path $Target $name))) { throw "Missing $name" }
+}
 if ($Zip) {
-    $Version = (Get-Content -LiteralPath (Join-Path $Root "VERSION") -Raw).Trim()
-    $ZipPath = Join-Path $Root "dist\SweetPotatoClient-Manager-$Version.zip"
-    if (Test-Path $ZipPath) { Remove-Item $ZipPath -Force }
-    Compress-Archive -Path (Join-Path $Target "*") -DestinationPath $ZipPath -CompressionLevel Optimal
-    $ZipSize = [math]::Round((Get-Item $ZipPath).Length / 1MB, 2)
-    Write-Host "Zip: $ZipPath ($ZipSize MB)"
+    # 只用于本机构建检查，不作为正式便携包或自更新源。
+    [IO.Compression.ZipFile]::CreateFromDirectory($Target, "$Target-build.zip")
 }
-
-exit 0
+Write-Host "Clean build: $Target"

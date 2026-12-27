@@ -64,12 +64,15 @@
 
             <NavigationView.PaneFooter>
                 <Grid SizeChanged="ProfileSizeChanged">
-                    <PersonPicture x:Name="CompactPlayer" Width="32" Height="32" Margin="0,6,0,14"
-                                   Visibility="Collapsed" HorizontalAlignment="Center"/>
+                    <Grid x:Name="CompactProfile" Width="{Binding CompactPaneLength, ElementName=NavView}"
+                          HorizontalAlignment="Left" Margin="0,6,0,14" Visibility="Collapsed">
+                        <PersonPicture x:Name="CompactPlayer" Width="32" Height="32"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Grid>
                     <Border x:Name="PlayerCard" Padding="10,8" Margin="4,6,4,10" CornerRadius="10"
                             Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}">
                         <StackPanel Spacing="2">
-                            <TextBlock Text="管理器账号" FontSize="10"
+                            <TextBlock Text="玩家档案" FontSize="10"
                                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"/>
                             <TextBlock x:Name="PanePlayerName" Text="读取中..." FontSize="13" FontWeight="SemiBold"
                                        TextTrimming="CharacterEllipsis"/>

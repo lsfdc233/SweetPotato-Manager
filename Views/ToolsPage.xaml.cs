@@ -248,7 +248,7 @@ public sealed partial class ToolsPage : Page
         }
         if (string.IsNullOrWhiteSpace(config.PlayerName))
         {
-            SetProxyInfo(InfoBarSeverity.Warning, "请先设置玩家名。");
+            SetProxyInfo(InfoBarSeverity.Warning, "请先在首页选择玩家档案。");
             return;
         }
         var bindIp = string.IsNullOrWhiteSpace(config.ProxyEmbeddedBindIp) ? config.ProxyDnsIp : config.ProxyEmbeddedBindIp;

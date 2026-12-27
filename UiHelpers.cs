@@ -87,7 +87,7 @@ public static class UiHelpers
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return null;
         try
         {
-            return new BitmapImage(new Uri(path));
+            return new BitmapImage { CreateOptions = BitmapCreateOptions.IgnoreImageCache, UriSource = new Uri(path) };
         }
         catch
         {

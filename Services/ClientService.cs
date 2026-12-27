@@ -4,7 +4,8 @@ namespace SweetPotatoManager.Services;
 
 public sealed class ClientService
 {
-    private readonly GitStreamingService _git = new();
+    private static InstallTracker? _active;
+    internal static InstallState? ActiveInstall => Volatile.Read(ref _active)?.State;
 
     public ClientSnapshot Snapshot(string? clientPath)
     {
@@ -44,28 +45,63 @@ public sealed class ClientService
         Action<int, string> progress,
         CancellationToken ct = default)
     {
+        InstallTracker? tracker = null;
         try
         {
-            if (Directory.Exists(target) && Directory.EnumerateFileSystemEntries(target).Any())
+            target = Path.TrimEndingDirectorySeparator(Path.GetFullPath(target));
+            if (new DirectoryInfo(target).LinkTarget != null) throw new IOException("不能安装到链接目录。");
+            var store = new ManifestStore(target);
+            var marker = new Updates.UpdateStore(target).Resolve(".sweetpotato/runtime-pending", true);
+            var manifest = store.Load();
+            if (manifest != null && Updates.UpdateStore.IsOid(manifest.Commit) &&
+                File.Exists(marker) && File.ReadAllText(marker) == manifest.Commit &&
+                File.Exists(Path.Combine(target, "version.txt")) && AppEnvironment.ReadVersion(target) == manifest.Commit)
             {
-                log("目标目录不是空目录：" + target);
-                return false;
+                tracker = new InstallTracker(target, progress);
+                Volatile.Write(ref _active, tracker);
+                tracker.PinCommit(manifest.Commit);
+                log("继续上次未完成的运行库安装。");
             }
-            progress(5, "连接 Git 仓库");
-            var result = await _git.InstallAsync(
-                target,
-                log,
-                (value, phase) => progress(5 + Math.Min(90, value * 90 / 100), phase),
-                ct);
-            progress(96, "保存客户端路径");
+            else
+            {
+                if (Directory.Exists(target) && Directory.EnumerateFileSystemEntries(target).Any())
+                {
+                    log("目标目录不是空目录：" + target);
+                    return false;
+                }
+                tracker = new InstallTracker(target, progress);
+                Volatile.Write(ref _active, tracker);
+                await Task.Run(() => new GitInstall(tracker, log).RunAsync(ct), ct);
+                manifest = store.Load() ?? throw new IOException("Git 快照清单未保存。");
+                if (manifest.Commit != tracker.State.Commit) throw new IOException("Git 快照版本不一致。");
+            }
+            tracker.Report(60, "读取整合包版本与 Java 环境");
+            tracker.Save();
+            var version = await Task.Run(() => MinecraftLauncher.GetClientVersion(target), ct)
+                ?? throw new InvalidDataException("整合包版本清单无效。");
+            await MinecraftLauncher.InstallRuntimeAsync(version, ConfigStore.Current.GameJavaPath,
+                (percent, step) => tracker.Report(60 + percent * 39 / 100, step), ct, tracker);
+            tracker.Report(99, "保存客户端路径");
             AppEnvironment.SaveClientPath(target);
-            log($"客户端安装完成：{target} @ {result.Commit}，{result.Files} 个文件");
+            tracker.Save(completed: true);
+            try { File.Delete(marker); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log("未能清理安装标记。"); }
+            progress(100, "安装完成");
+            log($"客户端安装完成：{target} @ {manifest.Commit}，{manifest.Files.Count} 个文件");
             return true;
         }
         catch (Exception e)
         {
+            try { tracker?.Save(); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { log("未能保存安装进度。"); }
             log("安装失败：" + e.Message);
+            if (tracker != null)
+                log("解决问题后可在同一目录点击「继续安装」，已校验的内容会复用。");
             return false;
+        }
+        finally
+        {
+            if (tracker != null) Interlocked.CompareExchange(ref _active, null, tracker);
         }
     }
 

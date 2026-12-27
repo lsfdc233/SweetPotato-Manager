@@ -84,6 +84,19 @@ internal static partial class DiagnosticsTests
             "launch diagnostics redact credentials from stored arguments");
         File.WriteAllText(instance.JsonPath, originalJson);
 
+        var oldIndex = File.ReadAllText(instance.IndexPath);
+        var musicIndex = System.Text.Json.Nodes.JsonNode.Parse(oldIndex)!.AsObject();
+        for (var i = 0; i < 79; i++)
+            musicIndex["objects"]![$"minecraft/sounds/music/{i}.ogg"] = new System.Text.Json.Nodes.JsonObject
+                { ["hash"] = i.ToString("x40"), ["size"] = 100 };
+        File.WriteAllText(instance.IndexPath, musicIndex.ToJsonString());
+        var optionalMusic = LaunchPlanning.Build(env, "Tester", 2048, null, null, "test");
+        var strictMusic = LaunchPlanning.Build(env, "Tester", 2048, null, null, "test", default, verifyAssetHashes: true);
+        check(optionalMusic.Success && optionalMusic.Diagnostics.Issues.Count(i => i.Kind == "optional-music") == 1 &&
+            strictMusic.Diagnostics.BlockingIssues.Any(i => i.Kind == LaunchIssueKinds.AssetMissing),
+            "optional music missing is a single warning but deep validation remains strict");
+        File.WriteAllText(instance.IndexPath, oldIndex);
+
         // assets 索引哈希默认只提示（本地资源索引可能被修改），深度模式才阻断。
         var tampered = System.Text.Json.Nodes.JsonNode.Parse(originalJson)!.AsObject();
         tampered["assetIndex"]!["sha1"] = new string('0', 40);
@@ -155,6 +168,14 @@ internal static partial class DiagnosticsTests
                 x.Path == instance.AssetObject && x.Message.Contains("minecraft/lang/en_us.json")),
             "missing asset object is reported with its exact path");
         File.WriteAllBytes(instance.AssetObject, assetBytes);
+        var originalAssets = Path.Combine(instance.Root, "assets");
+        var otherAssets = Path.Combine(instance.Root, "alternate assets");
+        Directory.Move(originalAssets, otherAssets);
+        var alternate = LaunchPlanning.Build(env, LaunchAccount.Offline("Tester"), 2048, null, null, "test",
+            options: new LaunchOptions(0, false, 1280, 720, false) { AssetsDirectory = otherAssets });
+        check(alternate.Success && alternate.StartInfo!.ArgumentList.Contains(otherAssets),
+            "selected existing assets directory is used for both preflight and Java arguments");
+        Directory.Move(otherAssets, originalAssets);
 
         File.WriteAllText(instance.LibJar, "lib-bytes-v2");
         var damaged = LaunchPlanning.Build(env, "Tester", 2048, null, null, "test");

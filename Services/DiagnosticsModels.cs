@@ -6,6 +6,7 @@ namespace SweetPotatoManager.Services.Diagnostics;
 /// <summary>单次启动的高级选项。零初始内存表示自动分配，未指定尺寸时沿用游戏默认值。</summary>
 public sealed record LaunchOptions(int InitialMemoryMb, bool OverrideSize, int Width, int Height, bool Fullscreen, string ExtraJvm = "")
 {
+    internal string? AssetsDirectory { get; init; }
     public IEnumerable<string> ExtraArguments => ExtraJvm.Split(['\r', '\n'],
         StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
 
@@ -116,6 +117,10 @@ public sealed class LaunchParameters
 /// <summary>一次管理器启动尝试的诊断快照，随 LaunchRecord 保存。</summary>
 public sealed class LaunchDiagnostics
 {
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal LibraryRepair? AssetIndexRepair { get; set; }
+    [JsonIgnore]
+    internal List<LibraryRepair> MissingLibraries { get; } = [];
     public DateTimeOffset At { get; set; }
     public bool PrecheckPassed { get; set; }
     public bool ProcessStarted { get; set; }

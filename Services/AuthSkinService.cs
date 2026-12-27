@@ -28,9 +28,24 @@ public static class AuthSkinService
         return HashHex(Encoding.UTF8.GetBytes(key));
     }
 
-    public static string? GetCachedSkinPath(PlayerAccount account) => CacheFile(account.SkinFile);
+    public static string? GetCachedSkinPath(PlayerAccount account) => PlayerAccountService.SkinPath(account.SkinFile);
 
-    public static string? GetCachedAvatarPath(PlayerAccount account) => CacheFile(account.AvatarFile);
+    public static string? GetCachedAvatarPath(PlayerAccount account)
+    {
+        var path = GetCachedSkinPath(account);
+        if (path == null) return null;
+        try
+        {
+            var bytes = PrepareSkinUpload(path).Content;
+            var avatar = Path.Combine(CacheDirectory, HashHex(bytes) + "-head.png");
+            if (ExistingFile(avatar) == null) WriteAtomic(avatar, BuildHead(bytes));
+            return avatar;
+        }
+        catch (Exception ex) when (ex is AuthException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
 
     public static string? GetCachedCapePath(PlayerAccount account) => CacheFile(account.CapeFile);
 
@@ -130,7 +145,7 @@ public static class AuthSkinService
 
     /// <summary>
     /// 把档案中的皮肤/披风下载到缓存并更新账号的缓存元数据。
-    /// 皮肤文件按内容哈希命名，刷新后头像路径即变化，避免旧 BitmapImage 缓存与文件占用。
+    /// 皮肤使用玩家名，头像按内容哈希缓存，刷新后自动使用新图。
     /// </summary>
     public static async Task UpdateCacheAsync(PlayerAccount account, MinecraftProfileInfo profile, bool skin, bool cape,
         CancellationToken ct = default)
@@ -150,19 +165,9 @@ public static class AuthSkinService
             else
             {
                 var bytes = await AuthHttp.DownloadBytesAsync(active.Url, 2 * 1024 * 1024, ct).ConfigureAwait(false);
-                var hash = HashHex(bytes)[..12];
-                var skinFile = $"{key}-{hash}.png";
-                var avatarFile = $"{key}-{hash}-head.png";
-                var skinPath = Path.Combine(CacheDirectory, skinFile);
-                var avatarPath = Path.Combine(CacheDirectory, avatarFile);
-                if (ExistingFile(skinPath) is null) WriteAtomic(skinPath, bytes);
-                if (ExistingFile(avatarPath) is null) WriteAtomic(avatarPath, BuildHead(bytes));
+                var slim = string.Equals(active.Variant, "slim", StringComparison.OrdinalIgnoreCase);
+                PlayerAccountService.StoreDownloadedSkin(account, bytes, slim);
                 account.SkinUrl = active.Url;
-                account.SkinVariant = string.Equals(active.Variant, "slim", StringComparison.OrdinalIgnoreCase)
-                    ? "slim"
-                    : "classic";
-                account.SkinFile = skinFile;
-                account.AvatarFile = avatarFile;
             }
         }
         if (cape)
@@ -194,46 +199,47 @@ public static class AuthSkinService
         }
     }
 
-    /// <summary>
-    /// 校验并准备要上传到 Minecraft Services 的皮肤：仅接受 64×32 / 64×64，原始文件不超过 24 KB
-    /// （与 PCL-CE 的 ReadSkinAsync 一致）；非 PNG 先转换为 PNG。
-    /// </summary>
+    /// <summary>本地只接受原生 PNG。先检查体积和 IHDR 尺寸，再交由解码器校验内容。</summary>
     public static (byte[] Content, string FileName) PrepareSkinUpload(string filePath)
     {
         if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
             throw new AuthException("file_not_found", "找不到所选的皮肤文件。");
-        byte[] raw;
+        if (!Path.GetExtension(filePath).Equals(".png", StringComparison.OrdinalIgnoreCase))
+            throw new AuthException("invalid_skin", "只支持 PNG 皮肤文件。");
         try
         {
-            raw = File.ReadAllBytes(filePath);
+            if (new FileInfo(filePath).Length > 24 * 1024)
+                throw new AuthException("skin_too_large", "皮肤文件不能超过 24 KB。");
+            var bytes = File.ReadAllBytes(filePath);
+            ValidateSkin(bytes);
+            return (bytes, Path.GetFileName(filePath));
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             throw new AuthException("file_unreadable", "无法读取皮肤文件：" + ex.Message, ex);
         }
+    }
 
+    internal static void ValidateSkin(byte[] bytes)
+    {
+        if (bytes.Length > 24 * 1024) throw new AuthException("skin_too_large", "皮肤文件不能超过 24 KB。");
+        if (bytes.Length < 45 || !bytes.AsSpan(0, 8).SequenceEqual(new byte[] {137, 80, 78, 71, 13, 10, 26, 10}) ||
+            !bytes.AsSpan(12, 4).SequenceEqual("IHDR"u8) || !bytes.AsSpan(bytes.Length - 8, 4).SequenceEqual("IEND"u8))
+            throw new AuthException("invalid_skin", "需要完整有效的 PNG 图片。");
+        var width = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(16, 4));
+        var height = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(20, 4));
+        if (width != 64 || height is not (32 or 64))
+            throw new AuthException("invalid_skin_size", "皮肤图片必须为 64×32 或 64×64 像素。");
         try
         {
-            using var stream = new MemoryStream(raw);
-            using var image = Image.FromStream(stream);
-            if (image.Width != 64 || (image.Height != 32 && image.Height != 64))
-                throw new AuthException("invalid_skin_size", "皮肤图片必须为 64×32 或 64×64 像素。");
-            if (raw.Length > 24 * 1024)
-                throw new AuthException("skin_too_large",
-                    $"皮肤文件过大（{raw.Length / 1024d:N2} KB）。Minecraft 仅接受不超过 24 KB 的皮肤图片。");
-            var fileName = Path.GetFileName(filePath);
-            if (image.RawFormat.Guid == ImageFormat.Png.Guid) return (raw, fileName);
-            using var output = new MemoryStream();
-            using (var bitmap = new Bitmap(image)) bitmap.Save(output, ImageFormat.Png);
-            return (output.ToArray(), Path.ChangeExtension(fileName, ".png"));
-        }
-        catch (AuthException)
-        {
-            throw;
+            using var stream = new MemoryStream(bytes);
+            using var image = Image.FromStream(stream, false, true);
+            if (image.RawFormat.Guid != ImageFormat.Png.Guid || image.Width != width || image.Height != height)
+                throw new InvalidDataException();
         }
         catch (Exception ex)
         {
-            throw new AuthException("invalid_skin", "无法识别皮肤图片，请选择有效的 64×32 或 64×64 图片。", ex);
+            throw new AuthException("invalid_skin", "无法识别皮肤图片，请选择有效的 PNG 文件。", ex);
         }
     }
 
@@ -356,7 +362,7 @@ public static class AuthSkinService
         }
     }
 
-    private static void WriteAtomic(string path, byte[] bytes)
+    internal static void WriteAtomic(string path, byte[] bytes)
     {
         var directory = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);

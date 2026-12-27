@@ -5,14 +5,8 @@ public static class AppEnvironment
     public static string LocalAppData =>
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 
-    public static string DataRoot { get; } = ResolveDataRoot();
-    private static string ResolveDataRoot()
-    {
-        var locator = Velopack.Locators.VelopackLocator.Current;
-        if (locator.CurrentlyInstalledVersion == null) return AppContext.BaseDirectory;
-        return locator.IsPortable ? Path.Combine(locator.RootAppDir!, "Data")
-            : Path.Combine(LocalAppData, "SweetPotatoClient-Manager", "Data");
-    }
+    public static string ProfileRoot => Path.Combine(LocalAppData, "SweetPotatoClient-Manager");
+    public static string DataRoot { get; } = ManagerMigration.ResolveDataRoot(LocalAppData);
     public static string TempRoot => Path.Combine(DataRoot, "temp");
     public static string OptionsBackupDir => Path.Combine(DataRoot, "options-backup");
     public static string LogPath => Path.Combine(DataRoot, "manager.log");
@@ -33,8 +27,6 @@ public static class AppEnvironment
                  {
                      explicitPath,
                      ConfigStore.Current.ClientPath,
-                     Environment.CurrentDirectory,
-                     Path.GetDirectoryName(SelfExe),
                  })
         {
             if (string.IsNullOrWhiteSpace(candidate)) continue;
@@ -63,20 +55,7 @@ public static class AppEnvironment
 
     public static bool IsClientCandidate(string path) => IsSweetPotatoClient(path);
 
-    public static string PlayerName()
-    {
-        return ConfigStore.Current.PlayerName.Trim();
-    }
-
-    public static void SavePlayerName(string value)
-    {
-        ConfigStore.Update(c => c.PlayerName = value.Trim());
-    }
-
-    public static void SaveClientPath(string clientPath)
-    {
-        ConfigStore.Update(c => c.ClientPath = clientPath);
-    }
+    public static void SaveClientPath(string clientPath) => ConfigStore.Update(c => c.ClientPath = clientPath);
 
     public static string ReadVersion(string clientPath)
     {
