@@ -6,6 +6,9 @@ using Microsoft.UI.Xaml.Media.Imaging;
 using SweetPotatoManager.Services;
 using SweetPotatoManager.Services.Updates;
 using Windows.Graphics.Imaging;
+using Windows.Storage;
+using Windows.Storage.FileProperties;
+using Windows.UI;
 using Windows.Storage.Streams;
 
 namespace SweetPotatoManager.Views;
@@ -14,10 +17,11 @@ namespace SweetPotatoManager.Views;
 public sealed class FileIconView : Grid
 {
     private readonly FontIcon _symbol = new() { FontSize = 21 };
-    private readonly TextBlock _java = new()
+    private const string Icons = "ms-appx:///Assets/IconPacks/Default/";
+    private readonly Image _java = new()
     {
-        Text = "☕", FontSize = 25, FontFamily = new FontFamily("Segoe UI Emoji"), IsColorFontEnabled = true,
-        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+        Source = new BitmapImage(new Uri(Icons + "Java.png")) { DecodePixelWidth = 96 },
+        Stretch = Stretch.Uniform, Visibility = Visibility.Collapsed
     };
     private readonly Image _image = new() { Stretch = Stretch.Uniform };
     private CancellationTokenSource? _load;
@@ -35,43 +39,128 @@ public sealed class FileIconView : Grid
     private async void Refresh()
     {
         _load?.Cancel();
+        Tag = null;
         _image.Source = null;
+        var item = DataContext as UpdateItem;
         var request = DataContext switch
         {
             GameContentFileRow row => new IconRequest(Path.GetFileName(row.Item.FolderPath) + "/" + row.Item.RawName, row.Item.FullPath),
-            UpdateItem item => new IconRequest(item.Name, item.IconPath, item.Info.Icon, item.Info.Id ?? item.Desired?.Id),
+            UpdateItem update => new IconRequest(update.Name, update.IconPath, update.Info.Icon, update.Info.Id ?? update.Desired?.Id),
             _ => new IconRequest("", null)
         };
-        var (glyph, description) = request.Symbol;
-        var java = glyph == "☕";
-        _symbol.Glyph = glyph;
-        _symbol.Visibility = java ? Visibility.Collapsed : Visibility.Visible;
-        _java.Visibility = java ? Visibility.Visible : Visibility.Collapsed;
-        AutomationProperties.SetName(this, description);
-        ToolTipService.SetToolTip(this, description);
-        if (request.Kind == null) return;
+        ShowType(request);
+        if (!FilePreview.Supports(request.Name)) return;
         using var load = new CancellationTokenSource();
         _load = load;
         var ct = load.Token;
         try
         {
-            // 快速滚动时优先保持可读的类型标识。
-            await Task.Delay(80, ct);
+            await Task.Delay(90, ct);
+            var online = ConfigStore.Current.OnlineProjectIcons;
+            if (item != null)
+            {
+                try { request = request with { LocalPath = await Task.Run(() => FilePreview.ResolveAsync(item, online, ct), ct) }; }
+                catch (Exception) when (!ct.IsCancellationRequested) { /* 保留类型图标 */ }
+            }
+            ct.ThrowIfCancellationRequested();
+            var ext = FilePreview.Extension(request.Name);
+            if (FilePreview.Image(ext) || FilePreview.Video(ext))
+            {
+                if (request.LocalPath != null && await Thumbnail(request.LocalPath, FilePreview.Video(ext)) is { } preview &&
+                    !ct.IsCancellationRequested)
+                    ShowImage(preview, "本地缩略图");
+                return;
+            }
+            if (ext == ".jar" && request.LocalPath is { } jar && File.Exists(jar))
+            {
+                var info = item?.Info.Loader != null ? item.Info : await Task.Run(() =>
+                    ComponentDetails.ReadJar(jar, new(Path.GetFileName(request.Name), "")), ct);
+                ct.ThrowIfCancellationRequested();
+                request = request with { DeclaredMod = info.Loader != null, Embedded = info.Icon ?? request.Embedded,
+                    Project = info.Id ?? request.Project };
+                ShowType(request);
+                item?.SetDeclaredMod(info.Loader != null);
+                if (info.Loader != null) Tag = Badges(info);
+            }
+            if (request.Kind == null) return;
             var picture = await Decode(await FileIcons.LocalAsync(request, ct), ct);
             var fromWeb = picture == null;
-            if (fromWeb && ConfigStore.Current.OnlineProjectIcons)
+            if (fromWeb && online)
             {
                 await Task.Delay(180, ct);
                 var bytes = await Task.Run(() => ProjectIcons.Shared.Value.GetAsync(request, ct), ct);
                 picture = await Decode(bytes, ct);
             }
             if (ct.IsCancellationRequested || picture == null) return;
-            _image.Source = picture;
-            _symbol.Visibility = Visibility.Collapsed;
-            ToolTipService.SetToolTip(this, description + (fromWeb ? " · Modrinth" : " · 本地图标"));
+            ShowImage(picture, fromWeb ? "Modrinth" : "本地图标");
         }
-        catch (Exception) { /* 预览失败不影响执行更新或文件管理。 */ }
+        catch (Exception) { /* 预览失败或条目已回收，不影响文件操作。 */ }
         finally { if (ReferenceEquals(_load, load)) _load = null; }
+    }
+
+    private void ShowType(IconRequest request)
+    {
+        var (glyph, description) = request.Symbol;
+        var java = description == "Java";
+        _symbol.Glyph = glyph;
+        _symbol.Visibility = java ? Visibility.Collapsed : Visibility.Visible;
+        _java.Visibility = java ? Visibility.Visible : Visibility.Collapsed;
+        AutomationProperties.SetName(this, description);
+        ToolTipService.SetToolTip(this, description);
+    }
+
+    private void ShowImage(BitmapImage picture, string source)
+    {
+        _image.Source = picture;
+        _symbol.Visibility = _java.Visibility = Visibility.Collapsed;
+        ToolTipService.SetToolTip(this, source);
+    }
+
+    private static async Task<BitmapImage?> Thumbnail(string path, bool video)
+    {
+        var file = await StorageFile.GetFileFromPathAsync(path);
+        using var thumb = await file.GetThumbnailAsync(video ? ThumbnailMode.VideosView : ThumbnailMode.PicturesView,
+            96, ThumbnailOptions.UseCurrentScale);
+        if (thumb?.Type != ThumbnailType.Image) return null;
+        var image = new BitmapImage { DecodePixelWidth = 96 };
+        await image.SetSourceAsync(thumb);
+        return image;
+    }
+
+    private static StackPanel Badges(ComponentDetails info)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, Margin = new Thickness(0, 2, 0, 2) };
+        void Add(string text, string? image, byte r, byte g, byte b)
+        {
+            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+            if (image != null) content.Children.Add(new Image
+            {
+                Width = 14, Height = 14, Source = new SvgImageSource(new Uri(Icons + image + ".svg"))
+            });
+            content.Children.Add(new TextBlock
+            {
+                Text = text, FontSize = 11, MaxWidth = 95, TextTrimming = TextTrimming.CharacterEllipsis,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            var badge = new Border
+            {
+                BorderBrush = new SolidColorBrush(Color.FromArgb(255, r, g, b)),
+                Background = new SolidColorBrush(Color.FromArgb(40, r, g, b)),
+                CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1),
+                Padding = new Thickness(7, 2, 7, 2), Child = content
+            };
+            ToolTipService.SetToolTip(badge, text);
+            row.Children.Add(badge);
+        }
+        Add(string.IsNullOrWhiteSpace(info.Minecraft) ? "MC 未声明" : info.Minecraft, "Minecraft-Icon", 140, 208, 165);
+        switch (info.Loader)
+        {
+            case "NeoForge": Add("NeoForge", "NeoForge", 255, 150, 63); break;
+            case "Forge": Add("Forge", "Forge", 165, 178, 192); break;
+            case "Fabric": Add("Fabric", "Fabric", 245, 235, 215); break;
+        }
+        Add(info.ModVersion ?? "版本未声明", null, 144, 196, 255);
+        return row;
     }
 
     private static async Task<BitmapImage?> Decode(byte[]? bytes, CancellationToken ct)

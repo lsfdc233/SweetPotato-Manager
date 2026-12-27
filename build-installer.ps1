@@ -87,6 +87,9 @@ $data | ConvertTo-Json -Depth 10 -Compress | Set-Content $index -Encoding utf8No
 $bundle = Join-Path $Output 'SPCM-win-x64-Portable.zip'
 $names = (Get-PackageInventory $bundle).Keys
 foreach ($file in 'current/SweetPotato Manager.exe','current/Recovery.exe','current/Velopack.dll','current/Assets/spcm-tsnet.exe',
+    'current/Assets/IconPacks/Default/Java.png','current/Assets/IconPacks/Default/LICENSE.txt',
+    'current/Assets/IconPacks/Default/Minecraft-Icon.svg','current/Assets/IconPacks/Default/NeoForge.svg',
+    'current/Assets/IconPacks/Default/Forge.svg','current/Assets/IconPacks/Default/Fabric.svg',
     'current/Assets/spcm-tsnet.LICENSE.txt','current/legal/privacy.html','current/legal/terms.html','Update.exe','.portable') {
     if ($names -notcontains $file) { throw "Missing $file" }
 }

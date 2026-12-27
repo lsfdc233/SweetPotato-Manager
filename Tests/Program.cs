@@ -8,6 +8,12 @@ var folder = Directory.CreateTempSubdirectory("sp-test-");
 var root = folder.FullName;
 try
 {
+    if (args is ["--inspect-jar", var jarPath])
+    {
+        var meta = ComponentDetails.ReadJar(jarPath, new(Path.GetFileName(jarPath), ""));
+        Console.WriteLine($"{meta.Loader ?? "Java"} | {meta.Minecraft} | {meta.ModVersion} | {meta.Id}");
+        return;
+    }
     if (args is ["--verify-install", var installDir, var stateRoot])
     {
         typeof(ConfigStore).GetField("_configDirectory", System.Reflection.BindingFlags.NonPublic |

@@ -104,7 +104,19 @@ internal static class LibraryRepairTests
         Directory.CreateDirectory(Path.GetDirectoryName(corrupt)!);
         File.WriteAllText(corrupt, "keep");
         var blocked = false;
-        try { NeoForgeRuntime.Publish(standalone, runtime, default); } catch (InvalidDataException) { blocked = true; }
+        using var badServer = new HttpClient(new Fake([0]));
+        try { await NeoForgeRuntime.RestoreAsync(standalone, runtime, products, (_,_) => { }, default, null, badServer); }
+        catch (IOException) { blocked = true; }
+        var demo = Path.Combine(standalone, NeoForgeRuntime.Folder, "libraries", "org", "demo.jar");
+        Directory.CreateDirectory(Path.GetDirectoryName(demo)!);
+        File.WriteAllBytes(demo, [1, 2]);
+        var digest = Convert.ToHexString(SHA256.HashData(new byte[] {1,2}));
+        var steps = new List<string>();
+        await NeoForgeRuntime.RestoreAsync(standalone, runtime, [("org/demo.jar", digest)],
+            (_,text) => steps.Add(text), default, null, badServer);
+        check(steps[0].EndsWith("0/1") && steps[^1].EndsWith("1/1") &&
+            File.ReadAllBytes(Path.Combine(runtime,"libraries","org","demo.jar")).SequenceEqual(new byte[] {1,2}),
+            "offline library release validates content and reports exact totals");
         check(blocked && File.ReadAllText(corrupt) == "keep" && NeoForgeRuntime.Missing(runtime) == corrupt,
             "invalid installer outputs cannot replace user files or pass preflight");
         var bytes = "test-content"u8.ToArray();

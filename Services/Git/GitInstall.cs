@@ -69,10 +69,10 @@ internal sealed class GitInstall
         if (!UpdateStore.IsOid(tree)) throw new InvalidDataException("Git 目录树编号无效。");
         var resolver = new GitTreeResolver(snapshot, _stage.Resolve(".sweetpotato/trees", true));
         var files = resolver.Resolve(tree);
-        var pending = Pending(files.Values, ct);
+        var pending = Pending(files.Values, ct, files.Count);
         int done = files.Count - pending.Count;
         _log($"Git 快照 {commit} · {files.Count} 个文件，复用 {done} 个已校验文件。");
-        void Report() => _tracker.Report(5 + 53 * done / Math.Max(1, files.Count),
+        void Report() => _tracker.Report(7 + 51 * done / Math.Max(1, files.Count),
             $"安装整合包 {done}/{files.Count}");
         Report();
         foreach (var batch in pending.Chunk(48))
@@ -106,9 +106,11 @@ internal sealed class GitInstall
         Publish(commit);
     }
 
-    internal List<GitTreeEntry> Pending(IEnumerable<GitTreeEntry> entries, CancellationToken ct)
+    internal List<GitTreeEntry> Pending(IEnumerable<GitTreeEntry> entries, CancellationToken ct, int total = 0)
     {
         var pending = new List<GitTreeEntry>();
+        int count = 0;
+        if (total > 0) _tracker.Report(4, $"检查整合包文件 0/{total}");
         foreach (var entry in entries)
         {
             ct.ThrowIfCancellationRequested();
@@ -118,6 +120,9 @@ internal sealed class GitInstall
             if (!File.Exists(file)) pending.Add(entry);
             else if (UpdateStore.Hash(file) != entry.BlobSha)
                 throw new IOException("暂存文件已被修改，已保留，请移走后继续：" + file);
+            count++;
+            if (total > 0 && (count % 25 == 0 || count == total))
+                _tracker.Report(4 + count * 3 / total, $"检查整合包文件 {count}/{total}");
         }
         return pending;
     }

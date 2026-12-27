@@ -32,7 +32,7 @@ public sealed partial class MainWindow : Window
             WindowActivityChanged?.Invoke();
         };
         _context.ConfirmNeoForgeAsync = () => UiHelpers.ConfirmAsync(RootGrid.XamlRoot,
-            "NeoForge 安装不完整", "共享目录缺少 NeoForge 21.1.264 补丁或校验不符。是否运行官方安装器补全？已有异常文件将备份。", "修复并重试");
+            "NeoForge 安装不完整", "共享目录缺少 NeoForge 21.1.264 补丁或校验不符。是否从整合包补全？已有异常文件将备份。", "修复并重试");
         _context.PickAssetsAsync = async folder => await UiHelpers.ConfirmAsync(RootGrid.XamlRoot,
             "游戏资源不完整", $"默认资源目录：{folder}\n可用官方启动器完成 Minecraft 1.21.1 的资源安装，再选择对应的 .minecraft\\assets 文件夹。管理器将直接读取该目录。", "选择 assets")
             ? await UiHelpers.PickFolderAsync() : null;

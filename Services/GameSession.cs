@@ -186,7 +186,9 @@ public sealed partial class ManagerContext
                 server?.Address, ct, world, options);
             ct.ThrowIfCancellationRequested();
             var standalone = !MinecraftLauncher.IsManagedVersion(version.Directory);
-            if (plan.Diagnostics.Issues.Any(i => i.Kind == NeoForgeRuntime.Issue) &&
+            var hasBundledLibraries = standalone && plan.Diagnostics.MissingLibraries.Count > 0 &&
+                Directory.Exists(Path.Combine(version.Directory, NeoForgeRuntime.Folder));
+            if ((hasBundledLibraries || plan.Diagnostics.Issues.Any(i => i.Kind == NeoForgeRuntime.Issue)) &&
                 (standalone || ConfirmNeoForgeAsync != null && await ConfirmNeoForgeAsync()))
             {
                 Stage("补全 NeoForge 运行环境");

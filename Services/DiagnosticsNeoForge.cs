@@ -5,16 +5,37 @@ using System.Text.Json.Nodes;
 
 namespace SweetPotatoManager.Services.Diagnostics;
 
-// 只允许固定的官方安装器。整合包 JSON 不能指定安装命令。
+// 清单随管理器编译，外部整合包不能指定目标路径或覆盖摘要。
 internal static class NeoForgeRuntime
 {
     internal const string Version = "21.1.264";
     internal const string Issue = "neoforge-install";
-    private const string Installer = "https://maven.neoforged.net/releases/net/neoforged/neoforge/21.1.264/neoforge-21.1.264-installer.jar";
-    private const string InstallerHash = "D7C035DD5436A7C524DFBAD6DF191B0EF34179FD3EDFEE9DC99262AF3B80239B";
-    private const string ClientHash = "499F6897D1837516680F3114072D8106E11C9ADCD933FE5CF051B551089B0C99";
+    internal const string Folder = "NeoForge-" + Version;
+    private const string Snapshot = "0d4e9f07481b24b03b054bef880a3cd1d1d5d7ec";
     private static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
-        { MaxResponseContentBufferSize = 8 * 1024 * 1024 };
+        { MaxResponseContentBufferSize = 32 * 1024 * 1024, Timeout = TimeSpan.FromSeconds(90) };
+    private static readonly Lazy<(string Relative, string Digest)[]> Manifest = new(ReadManifest);
+
+    private static (string Relative, string Digest)[] ReadManifest()
+    {
+        using var stream = typeof(NeoForgeRuntime).Assembly.GetManifestResourceStream("NeoForge.sha256")
+            ?? throw new InvalidDataException("缺少 NeoForge 运行库清单。");
+        using var reader = new StreamReader(stream);
+        var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        while (reader.ReadLine() is { } line)
+        {
+            var parts = line.Split("  ", 2);
+            if (parts.Length != 2 || parts[0].Length != 64 || !parts[0].All(Uri.IsHexDigit) ||
+                !parts[1].EndsWith(".jar", StringComparison.Ordinal) || Path.IsPathRooted(parts[1]) ||
+                parts[1].Split('/').Any(x => x is "" or "." or ".." || x.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) ||
+                !files.TryAdd(parts[1], parts[0]))
+                throw new InvalidDataException("NeoForge 清单包含无效文件。");
+        }
+        if (files.Count != 110 || Outputs.Any(x => files.GetValueOrDefault(x.Relative) != x.Digest))
+            throw new InvalidDataException("NeoForge 运行库清单不完整。");
+        return files.Select(x => (x.Key, x.Value)).ToArray();
+    }
+
     // 处理器生成的库并不在合并后 JSON 的 classpath 中。
     internal static readonly (string Relative, string Digest)[] Outputs =
     [
@@ -61,131 +82,61 @@ internal static class NeoForgeRuntime
         var json = JsonNode.Parse(await File.ReadAllTextAsync(version.JsonPath, ct)) as JsonObject
             ?? throw new InvalidDataException("整合包版本清单无效。");
         if (!Required(json)) return;
-        progress(0, "检查 NeoForge " + Version);
-        if (Missing(version.Root) == null)
-        {
-            progress(100, "复用已校验的 NeoForge " + Version);
-            return;
-        }
-        var java = JavaDiagnostics.Detect(version.Directory, version.Root, 21, configuredJava);
-        if (java is not { Available: true, MajorVersion: >= 21 })
-            throw new IOException("安装 NeoForge 需要 Java 21 或更高版本，请检查游戏设置。");
-        var javaExe = Path.Combine(Path.GetDirectoryName(java.Path)!, "java.exe");
-        if (!File.Exists(javaExe)) throw new IOException("找不到 Java 控制台程序，请选择完整 Java 运行时。");
-        var tmp = Directory.CreateTempSubdirectory("spcm-nf-");
-        try
-        {
-            var stage = tmp.FullName;
-            var vanilla = Directory.CreateDirectory(Path.Combine(stage, "versions", "1.21.1")).FullName;
-            var game = Path.Combine(vanilla, "1.21.1.jar");
-            File.Copy(Path.Combine(version.Directory, "SweetPotatoClient.jar"), game);
-            if (!Matches(game, ClientHash)) throw new InvalidDataException("Minecraft 1.21.1 主文件校验失败，请修复整合包。");
-            await File.WriteAllTextAsync(Path.Combine(stage, "launcher_profiles.json"), "{\"profiles\":{}}", ct);
-            const string fileName = "NeoForge-1.21.1-21.1.264.jar";
-            var bundled = Path.Combine(version.Directory, fileName);
-            var jar = Path.Combine(stage, "installer.jar");
-            if (File.Exists(bundled))
-            {
-                progress(5, "校验整合包随附的 NeoForge 安装器");
-                File.Copy(bundled, jar);
-                if (!Matches(jar, InstallerHash))
-                    throw new InvalidDataException("整合包中的 NeoForge 安装器校验失败，请从更新中心修复该文件。");
-            }
-            else
-            {
-                progress(5, "旧版整合包缺少安装器，正在下载 NeoForge " + Version);
-                for (int attempt = 1; ; attempt++)
-                {
-                    try
-                    {
-                        var watch = Stopwatch.StartNew();
-                        var bytes = await Http.GetByteArrayAsync(Installer, ct);
-                        await File.WriteAllBytesAsync(jar, bytes, ct);
-                        tracker?.AddTransfer("NeoForge 安装器", Installer, bytes.Length, watch.Elapsed);
-                        break;
-                    }
-                    catch (HttpRequestException) when (attempt < 3) { await Task.Delay(attempt * 1000, ct); }
-                }
-                if (!Matches(jar, InstallerHash)) throw new InvalidDataException("NeoForge 安装器校验失败，已停止。");
-            }
-            await RunAsync(javaExe, jar, stage, progress, ct);
-            progress(95, "校验 Minecraft 与 NeoForge 补丁");
-            Publish(stage, version.Root, ct);
-            progress(100, "NeoForge " + Version + " 已就绪");
-        }
-        finally
-        {
-            try { tmp.Delete(true); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { AppEnvironment.Log("清理安装暂存目录失败：" + e.Message); }
-        }
+        await RestoreAsync(version.Directory, version.Root, Manifest.Value, progress, ct, tracker, Http);
+        if (Missing(version.Root) != null) throw new IOException("NeoForge 运行库复检失败。");
     }, ct);
 
-    private static async Task RunAsync(string java, string jar, string stage, Action<int, string> progress, CancellationToken ct)
+    internal static async Task RestoreAsync(string source, string root,
+        (string Relative, string Digest)[] files, Action<int, string> progress,
+        CancellationToken ct, InstallTracker? tracker, HttpClient http)
     {
-        var start = new ProcessStartInfo(java)
+        int done = 0;
+        void Report(string step) => progress(done * 100 / files.Length, $"{step} {done}/{files.Length}");
+        Report("检查 NeoForge 支持库");
+        foreach (var entry in files)
         {
-            WorkingDirectory = stage, UseShellExecute = false, CreateNoWindow = true,
-            RedirectStandardError = true, RedirectStandardOutput = true,
-            ArgumentList = { "-Djava.awt.headless=true", "-jar", jar, "--install-client", stage }
-        };
-        using var process = new Process { StartInfo = start };
-        int count = 0;
-        process.OutputDataReceived += (_, e) =>
-        {
-            var line = e.Data;
-            if (line == null) return;
-            if (line.StartsWith("Considering library ") && ++count % 5 == 0)
-                progress(Math.Min(46, 12 + count / 3), $"准备 NeoForge 支持库 · 已检查 {count} 项");
-            if (!line.StartsWith("Processor: ")) return;
-            if (line.Contains("MCP_DATA")) progress(48, "提取 NeoForm 映射");
-            else if (line.Contains("DOWNLOAD_MOJMAPS")) progress(52, "下载 Minecraft 官方映射");
-            else if (line.Contains("MERGE_MAPPING")) progress(58, "合并版本映射");
-            else if (line.Contains("jarsplitter")) progress(65, "拆分 Minecraft 客户端");
-            else if (line.Contains("AutoRenamingTool")) progress(74, "重映射 Minecraft 类与方法");
-            else if (line.Contains("binarypatcher")) progress(85, "应用 NeoForge 客户端补丁");
-        };
-        progress(12, "安装 NeoForge 支持库");
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromMinutes(15));
-        ct.ThrowIfCancellationRequested();
-        process.Start();
-        process.BeginOutputReadLine();
-        var errors = process.StandardError.ReadToEndAsync();
-        try { await process.WaitForExitAsync(timeout.Token); }
-        catch (OperationCanceledException)
-        {
-            if (!process.HasExited) process.Kill(entireProcessTree: true);
-            await process.WaitForExitAsync();
             ct.ThrowIfCancellationRequested();
-            throw new TimeoutException("NeoForge 安装超时，请检查网络后重试。");
+            var relative = "libraries/" + entry.Relative;
+            var target = Path.Combine(root, relative);
+            LibraryRepair.CheckDirectories(root, target);
+            if (new FileInfo(target).LinkTarget != null) throw new IOException("目标库不能为链接。");
+            if (!Matches(target, entry.Digest))
+            {
+                var local = Path.Combine(source, Folder, relative);
+                LibraryRepair.CheckDirectories(source, local);
+                if (new FileInfo(local).LinkTarget != null) throw new IOException("随包运行库不能为链接。");
+                var bundled = Matches(local, entry.Digest);
+                Report(bundled ? "释放 NeoForge 支持库" : "从整合包仓库补全支持库");
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                var temp = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                try
+                {
+                    if (bundled) File.Copy(local, temp);
+                    else
+                    {
+                        // 兼容旧快照的断点续装，同样只允许内置清单校验通过的文件。
+                        var url = $"{AppInfo.ClientRepositoryApi}/raw/{Folder}/{relative}?ref={Snapshot}";
+                        var watch = Stopwatch.StartNew();
+                        var bytes = await http.GetByteArrayAsync(url, ct);
+                        await File.WriteAllBytesAsync(temp, bytes, ct);
+                        tracker?.AddTransfer("整合包运行库", url, bytes.Length, watch.Elapsed);
+                    }
+                    if (!Matches(temp, entry.Digest)) throw new InvalidDataException("文件 SHA-256 不一致。");
+                    ct.ThrowIfCancellationRequested();
+                    if (File.Exists(target))
+                        File.Replace(temp, target, target + ".spcm-" + Guid.NewGuid().ToString("N") + ".bak");
+                    else File.Move(temp, target);
+                }
+                catch (Exception ex) when (!ct.IsCancellationRequested && ex is IOException or HttpRequestException
+                    or UnauthorizedAccessException or OperationCanceledException or InvalidDataException)
+                {
+                    throw new IOException($"支持库 {done + 1}/{files.Length} 安装失败（{Path.GetFileName(target)}）：{ex.Message}。请点击继续安装。", ex);
+                }
+                finally { File.Delete(temp); }
+            }
+            done++;
+            Report("已检查 NeoForge 支持库");
         }
-        await errors;
-        if (process.ExitCode != 0)
-            throw new IOException($"NeoForge 安装失败（退出码 {process.ExitCode}），请检查 Java、网络与磁盘空间后重试。");
     }
 
-    internal static void Publish(string stage, string root, CancellationToken ct)
-    {
-        if (Missing(stage) is { } bad) throw new InvalidDataException("NeoForge 产物未通过校验：" + Path.GetFileName(bad));
-        foreach (var entry in Outputs)
-        {
-            ct.ThrowIfCancellationRequested();
-            var target = Path.Combine(root, "libraries", entry.Relative);
-            if (Matches(target, entry.Digest)) continue;
-            LibraryRepair.CheckDirectories(root, target);
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            var temp = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            try
-            {
-                File.Copy(Path.Combine(stage, "libraries", entry.Relative), temp);
-                if (!Matches(temp, entry.Digest)) throw new IOException("复制 NeoForge 产物失败。");
-                ct.ThrowIfCancellationRequested();
-                if (File.Exists(target))
-                    File.Replace(temp, target, target + ".spcm-" + Guid.NewGuid().ToString("N") + ".bak");
-                else File.Move(temp, target);
-            }
-            finally { File.Delete(temp); }
-        }
-        if (Missing(root) != null) throw new IOException("NeoForge 安装后校验失败。");
-    }
 }

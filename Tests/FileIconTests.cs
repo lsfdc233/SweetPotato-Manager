@@ -30,6 +30,29 @@ internal static class FileIconTests
             using (var small = zip.CreateEntry("tiny.png").Open()) small.Write([1]);
             using (var large = zip.CreateEntry("large.png").Open()) large.Write([2]);
         }
+        var fabric = ComponentDetails.ReadJar(path, new("fabric-1.21.1.jar", ""));
+        check(fabric.Loader == "Fabric" && fabric.Minecraft == "1.21.1", "Fabric version fallback uses MC version in file name");
+        foreach (var neo in new[] { false, true })
+        {
+            var jar = Path.Combine(root, (neo ? "neoforge" : "forge") + ".jar");
+            using (var zip = ZipFile.Open(jar, ZipArchiveMode.Create))
+            using (var descriptor = new StreamWriter(zip.CreateEntry(neo ? "META-INF/neoforge.mods.toml" : "META-INF/mods.toml").Open()))
+                descriptor.Write("""
+                    [[mods]] # mandatory
+                    modId="apothic_enchanting"
+                    displayName="Apothic Enchanting"
+                    version="1.6.4"
+                    [[dependencies.apothic_enchanting]]
+                    modId="minecraft"
+                    versionRange="[1.21.1,)"
+                    """);
+            var info = ComponentDetails.ReadJar(jar, new("图标测试/demo.jar", ""));
+            var request = new IconRequest("图标测试/demo.jar", jar) { DeclaredMod = info.Loader != null };
+            check(info.Loader == (neo ? "NeoForge" : "Forge") && info.Minecraft == "1.21.1+" &&
+                info.ModVersion == "1.6.4" && request.Kind == "mod", "descriptor detects outside mods/ for " + info.Loader);
+        }
+        check(FilePreview.Video(FilePreview.Extension("test/clip.MP4")) && FilePreview.Image(FilePreview.Extension("图标测试/icon.png"))
+            && !FilePreview.Supports("config.yaml"), "preview media types do not include config files");
         var mod = new IconRequest("mods/private.jar.disabled", path);
         check(await FileIcons.LocalAsync(mod, default) is [2], "disabled Fabric mod prefers a suitable icon size");
         var pack = Path.Combine(root,"pack.zip.old");

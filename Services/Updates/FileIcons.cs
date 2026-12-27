@@ -5,8 +5,9 @@ namespace SweetPotatoManager.Services.Updates;
 
 internal sealed record IconRequest(string Name, string? LocalPath, byte[]? Embedded = null, string? Project = null)
 {
+    internal bool? DeclaredMod { get; init; }
     internal string EnabledName => Regex.Replace(Name.Replace('\\', '/'), @"\.(disabled|old)$", "", RegexOptions.IgnoreCase);
-    internal string? Kind => EnabledName.Split('/')[0].ToLowerInvariant() switch
+    internal string? Kind => DeclaredMod == true ? "mod" : DeclaredMod == false ? null : EnabledName.Split('/')[0].ToLowerInvariant() switch
     {
         "mods" when EnabledName.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) => "mod",
         "resourcepacks" => "resourcepack",

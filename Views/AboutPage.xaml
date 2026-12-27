@@ -105,7 +105,7 @@
                 <StackPanel Spacing="6">
                     <CheckBox x:Name="ProjectIconsBox" Content="本地缺少图标时从 Modrinth 获取" Click="ProjectIconsClicked"/>
                     <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12"
-                               Text="仅查询文件 SHA-1 或公开项目标识，不上传文件或本机路径。关闭后仅使用本地图标和内置类型图标。"/>
+                               Text="查询文件 SHA-1 或公开项目标识。待更新的 JAR 和媒体可从整合包仓库预览（单个最多 24 MiB）。关闭后仅使用本地文件。"/>
                 </StackPanel>
             </Border>
             <Border Padding="20" CornerRadius="14"

@@ -37,6 +37,14 @@ public sealed class UpdateItem : System.ComponentModel.INotifyPropertyChanged
         }
     }
     public List<GitNote> Notes { get; } = [];
+    internal string? PreviewRoot { get; set; }
+    private bool _declaredMod;
+    internal void SetDeclaredMod(bool value)
+    {
+        if (value == _declaredMod) return;
+        _declaredMod = value;
+        PropertyChanged?.Invoke(this, new(nameof(Category)));
+    }
     internal string? IconPath { get; set; }
     private ComponentDetails? _info;
     public ComponentDetails Info
@@ -59,7 +67,7 @@ public sealed class UpdateItem : System.ComponentModel.INotifyPropertyChanged
     public string Initial => Title.Length == 0 ? "?" : System.Globalization.StringInfo.GetNextTextElement(Title);
     public bool HasNotes => Notes.Count > 0;
     public string NotePreview => string.Join(Environment.NewLine, Notes.Take(2).Select(x => x.Title));
-    public string Category => Planner.Mod(Name) ? "Mod" :
+    public string Category => _declaredMod || Info.Loader != null || Planner.Mod(Name) ? "Mod" :
         Name.StartsWith("config/", StringComparison.OrdinalIgnoreCase) || Name == "options.txt" ? "配置" :
         Name.StartsWith("kubejs/", StringComparison.OrdinalIgnoreCase) ? "脚本" : "资源";
     public string StateLabel => Status == "下载" && Percent > 0 ? $"下载 {Percent:0}%" :
@@ -123,7 +131,7 @@ public sealed class UpdateItem : System.ComponentModel.INotifyPropertyChanged
     }
     public UpdateItem ConfirmationItem() => new()
     {
-        Kind = Kind, Before = Before, After = After, OldKey = OldKey, Info = Info,
+        Kind = Kind, Before = Before, After = After, OldKey = OldKey, Info = Info, IconPath = IconPath, PreviewRoot = PreviewRoot,
         Local = Local, Desired = Desired, Selected = true, Cached = Cached, Status = "将" + Action
     };
     public bool CanCheck => Selectable && Ignore == "" && Status != "已完成";
