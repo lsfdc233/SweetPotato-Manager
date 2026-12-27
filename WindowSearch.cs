@@ -204,7 +204,7 @@ public sealed partial class MainWindow
 
     private void SearchSubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
     {
-        if (!NavigationSearch || _scope == null || _context.State.Busy) return;
+        if (!NavigationSearch || _scope == null) return;
         var text = args.ChosenSuggestion as string ?? args.QueryText.Trim();
         if (text.Length == 0) return;
         var match = Matches(text).FirstOrDefault();

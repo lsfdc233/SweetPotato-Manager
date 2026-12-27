@@ -10,7 +10,9 @@ public sealed partial class ToolsPage : Page
 {
     private readonly ManagerContext _context;
     private bool _proxyBusy;
-    private bool _proxyChecking;
+    private CancellationTokenSource? _probe;
+    private int _logRevision;
+    private bool _expanded;
 
     public ToolsPage()
     {
@@ -20,6 +22,11 @@ public sealed partial class ToolsPage : Page
         {
             RefreshPage();
             _ = RefreshProxyAsync();
+        };
+        Unloaded += (_, _) =>
+        {
+            _logRevision++;
+            _probe?.Cancel();
         };
     }
 
@@ -33,22 +40,31 @@ public sealed partial class ToolsPage : Page
             ? "没有客户端。"
             : $"PCL 配置：{Path.Combine(client.Path, "PCL", "config.v1.yml")}\n状态：" +
               (client.PclReadOnly ? "只读锁定" : client.PclExists ? "已解锁" : "不存在");
-        RefreshLog();
+        _ = RefreshLogAsync();
     }
 
-    private void RefreshLog()
+    private async Task RefreshLogAsync()
     {
+        var revision = ++_logRevision;
+        var limit = _expanded ? LogTail.Expanded : LogTail.Preview;
         try
         {
-            LogBox.Text = File.Exists(AppEnvironment.LogPath)
-                ? File.ReadAllText(AppEnvironment.LogPath)
-                : "暂无日志。";
-            if (LogBox.Text.Length > 60000) LogBox.Text = LogBox.Text[^60000..];
+            var (text, truncated) = await Task.Run(() => LogTail.Read(AppEnvironment.LogPath, limit));
+            if (revision != _logRevision || !IsLoaded) return;
+            LogBox.Text = text.Length == 0 ? "暂无日志。" : text;
+            ExpandLog.Visibility = _expanded || truncated ? Visibility.Visible : Visibility.Collapsed;
+            ExpandLog.Content = _expanded ? "收起" : "查看更多";
         }
-        catch (Exception e)
+        catch (Exception ex)
         {
-            LogBox.Text = e.Message;
+            if (revision == _logRevision && IsLoaded) LogBox.Text = ex.Message;
         }
+    }
+
+    private void ExpandLogClicked(object sender, RoutedEventArgs e)
+    {
+        _expanded = !_expanded;
+        _ = RefreshLogAsync();
     }
 
     private void DeveloperChanged(object sender, RoutedEventArgs e)
@@ -65,21 +81,30 @@ public sealed partial class ToolsPage : Page
         RefreshPage();
         _ = RefreshProxyAsync();
     }
-    private void RefreshLogClicked(object sender, RoutedEventArgs e) => RefreshLog();
+    private void RefreshLogClicked(object sender, RoutedEventArgs e) => _ = RefreshLogAsync();
 
     private async Task RefreshProxyAsync()
     {
-        if (_proxyChecking || _proxyBusy) return;
-        _proxyChecking = true;
+        if (_proxyBusy || !IsLoaded) return;
+        _probe?.Cancel();
+        using var probe = _probe = new CancellationTokenSource();
+        var token = probe.Token;
         try
         {
             var config = ConfigStore.Current;
             ProxyLoginText.Text = "Headscale：" + config.ProxyLoginServer;
-            var status = await _context.Tailscale.GetStatusAsync();
+            var status = await Task.Run(() => _context.Tailscale.GetStatusAsync(token), token);
+            if (token.IsCancellationRequested || !IsLoaded || _proxyBusy) return;
             ApplyProxyStatus(status);
             if (_context.OwnsLaunchProxy) ProxyEnableButton.Content = "接管本次自动代理";
         }
-        finally { _proxyChecking = false; }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            if (!token.IsCancellationRequested && IsLoaded)
+                SetProxyInfo(InfoBarSeverity.Warning, "读取代理状态失败：" + ex.Message);
+        }
+        finally { if (_probe == probe) _probe = null; }
     }
 
     private void ApplyProxyStatus(TailscaleStatus status)

@@ -40,6 +40,11 @@ public sealed partial class HistoryPage : Page
         AddHandler(KeyDownEvent, new KeyEventHandler((_, _) => _render++), true);
         Loaded += async (_, _) =>
         {
+            if (!Busy && _context.State.Busy)
+            {
+                Current.Text = "等待当前任务完成…";
+                if (!await UiHelpers.WaitForIdleAsync(this, _context.State)) return;
+            }
             if (!_context.State.Client.Exists || !Directory.Exists(Root))
             {
                 Current.Text = "";

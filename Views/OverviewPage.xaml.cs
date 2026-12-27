@@ -26,7 +26,7 @@ public sealed partial class OverviewPage : Page
     private string _serverHint = "读取服务器列表…";
     private string[] _notes = [];
     private string _backup = "尚无备份";
-    private bool _pendingWelcome;
+    private readonly TaskCompletionSource _firstLoad = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private bool _loaded;
     private bool _hasJournal;
     private bool _leftPlay, _showCancel;
@@ -72,7 +72,7 @@ public sealed partial class OverviewPage : Page
             SyncLogTimer();
             ApplyStyle();
             RefreshData();
-            if (_pendingWelcome) WelcomeToday();
+            _firstLoad.TrySetResult();
         };
         Unloaded += (_, _) =>
         {

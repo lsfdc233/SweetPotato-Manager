@@ -15,6 +15,8 @@ public sealed partial class ClientPage : Page
     private CancellationTokenSource? _cancel;
     private Func<Task>? _noticeAction, _retry;
     private string _error = "";
+    internal static readonly object ManagerEntry = new();
+    private bool _managerOnly, _scanning;
     private bool _batch, _loaded, _confirming;
     private bool Busy => _cancel != null;
     private bool Restoring => _plan is { IsRelease: false };
@@ -31,27 +33,63 @@ public sealed partial class ClientPage : Page
         NavigationCacheMode = Microsoft.UI.Xaml.Navigation.NavigationCacheMode.Required;
         Loaded += async (_, _) =>
         {
+            if (_managerOnly)
+            {
+                FocusManagerUpdate();
+                return;
+            }
+            if (!Busy && _context.State.Busy)
+            {
+                if (!_loaded) Subtitle.Text = "等待当前任务完成…";
+                if (!await UiHelpers.WaitForIdleAsync(this, _context.State) || _managerOnly) return;
+            }
             if (_loaded)
             {
                 await ResumeAsync();
                 return;
             }
-            _loaded = true;
-            if (!_context.State.Client.Exists)
-            {
-                Headline.Text = "尚未选择客户端";
-                Message.Text = "请从安装页选择已有实例或安装整合包。";
-                Enable(Tools, false);
-                Enable(FilterBar, false);
-                Search.Enabled = false;
-                Subtitle.Text = "请先选择游戏实例";
-                ActionBar.Visibility = Visibility.Collapsed;
-                return;
-            }
-            _engine = new(Root, new RepositoryService());
-            if (_incoming != null) await ResumeAsync();
-            else await Scan(false);
+            await LoadPackAsync();
         };
+    }
+
+    internal void CancelPackScan()
+    {
+        if (_scanning) _cancel?.Cancel();
+    }
+
+    internal void FocusManagerUpdate()
+    {
+        CancelPackScan();
+        if (!_loaded)
+        {
+            _managerOnly = true;
+            PageTitle.Text = "管理器更新";
+            Subtitle.Text = "已暂停整合包检查。";
+            CheckButton.Content = "检查整合包更新";
+            CheckButton.Visibility = Visible(_context.State.Client.Exists);
+            PackFilters.Visibility = ActionBar.Visibility = Visibility.Collapsed;
+            Search.Enabled = false;
+        }
+        ManagerAction.Focus(FocusState.Programmatic);
+    }
+
+    private async Task LoadPackAsync()
+    {
+        _loaded = true;
+        if (!_context.State.Client.Exists)
+        {
+            Headline.Text = "尚未选择客户端";
+            Message.Text = "请从安装页选择已有实例或安装整合包。";
+            Enable(Tools, false);
+            Enable(FilterBar, false);
+            Search.Enabled = false;
+            Subtitle.Text = "请先选择游戏实例";
+            ActionBar.Visibility = Visibility.Collapsed;
+            return;
+        }
+        _engine = new(Root, new RepositoryService());
+        if (_incoming != null) await ResumeAsync();
+        else await Scan(false);
     }
 
     private static void Enable(Panel panel, bool enabled)
@@ -163,6 +201,7 @@ public sealed partial class ClientPage : Page
         }
         finally
         {
+            _scanning = false;
             _cancel = null;
             _context.State.Busy = false;
             ActiveTransfer.Content = null;
@@ -185,6 +224,7 @@ public sealed partial class ClientPage : Page
         var previous = CaptureState();
         return Run(async (report, ct) =>
         {
+            _scanning = true;
             if (_plan == null) { Subtitle.Text = "正在检查可用更新"; Empty.Text = "正在核对文件…"; }
             var plan = await Task.Run(() => _engine!.CheckAsync(repair, report, ct), ct);
             if (repair) _returnTo = previous;
@@ -387,7 +427,19 @@ public sealed partial class ClientPage : Page
     private async void LogClicked(object sender, RoutedEventArgs e) =>
         await UiHelpers.ShowAsync(XamlRoot, "操作日志", string.Join("\n", _context.State.Logs.TakeLast(30)));
     private async void ErrorClicked(object sender, RoutedEventArgs e) => await UiHelpers.ShowAsync(XamlRoot, "技术详情", _error);
-    private async void CheckClicked(object sender, RoutedEventArgs e) => await Scan(false);
+    private async void CheckClicked(object sender, RoutedEventArgs e)
+    {
+        if (!_managerOnly) { await Scan(false); return; }
+        CheckButton.IsEnabled = false;
+        if (_context.State.Busy) Subtitle.Text = "等待当前任务完成…";
+        if (!await UiHelpers.WaitForIdleAsync(this, _context.State)) return;
+        _managerOnly = false;
+        PageTitle.Text = "更新和下载";
+        PackFilters.Visibility = Visibility.Visible;
+        CheckButton.Content = "检查更新";
+        CheckButton.IsEnabled = true;
+        await LoadPackAsync();
+    }
     private async void RetryClicked(object sender, RoutedEventArgs e) { if (_retry != null) await _retry(); }
     private async void NoticeClicked(object sender, RoutedEventArgs e) { if (_noticeAction != null) await _noticeAction(); }
 }

@@ -146,6 +146,7 @@ try
         }
         return;
     }
+    await StartupUpdateTests.Run(root, Check);
     await FileIconTests.Run(Path.Combine(root, "file-icons"), Check);
     await InstallTests.Run(Path.Combine(root, "install"), Check);
     await PlayerArchiveTests.Run(Path.Combine(root, "archives"), Check);

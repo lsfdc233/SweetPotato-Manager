@@ -28,6 +28,29 @@ public static class AppServices
 
 public static class UiHelpers
 {
+    // 允许浏览其他页面；同一实例的整合包任务仍串行，切走后不启动排队的检查。
+    internal static async Task<bool> WaitForIdleAsync(FrameworkElement page, ManagerState state)
+    {
+        while (state.Busy && page.IsLoaded)
+        {
+            var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            void Changed(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+            {
+                if (!state.Busy) ready.TrySetResult();
+            }
+            void Left(object sender, RoutedEventArgs args) => ready.TrySetResult();
+            state.PropertyChanged += Changed;
+            page.Unloaded += Left;
+            try { await ready.Task; }
+            finally
+            {
+                state.PropertyChanged -= Changed;
+                page.Unloaded -= Left;
+            }
+        }
+        return page.IsLoaded;
+    }
+
     public static async Task ShowAsync(XamlRoot? root, string title, string content, string close = "知道了")
     {
         if (root == null) return;

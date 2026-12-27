@@ -200,17 +200,19 @@ public sealed partial class OverviewPage
 
     private Grid? _welcome;
     private CancellationTokenSource? _animation;
-    private void ReplayClicked(object sender, RoutedEventArgs e) => ShowWelcome();
+    private async void ReplayClicked(object sender, RoutedEventArgs e) => await ShowWelcomeAsync();
 
-    internal void WelcomeToday()
+    internal bool ShowingWelcome => _welcome != null;
+
+    internal async Task WelcomeTodayAsync()
     {
-        _pendingWelcome = !_loaded;
-        if (_pendingWelcome || !_home.Daily || string.IsNullOrWhiteSpace(_context.State.PlayerName)) return;
+        await _firstLoad.Task;
+        if (!_loaded || !_home.Daily || string.IsNullOrWhiteSpace(_context.State.PlayerName)) return;
         var key = DateTime.Today.ToString("yyyy-MM-dd");
         if (_home.LastWelcome == key) return;
         _home.LastWelcome = key;
         Save();
-        ShowWelcome();
+        await ShowWelcomeAsync();
     }
 
     private void EndWelcome()
@@ -220,7 +222,7 @@ public sealed partial class OverviewPage
         _welcome = null;
     }
 
-    private async void ShowWelcome()
+    private async Task ShowWelcomeAsync()
     {
         if (AppServices.MainWindow is not MainWindow window || !_loaded) return;
         EndWelcome();

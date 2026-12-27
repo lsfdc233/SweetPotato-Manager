@@ -39,18 +39,19 @@ public sealed partial class ManagerContext
         ReportManager("尚未检查");
     }
 
-    public async Task CheckManagerAsync(bool background = false)
+    public async Task<string?> CheckManagerAsync(bool background = false)
     {
-        if (ManagerWorking || _installing) return;
+        if (ManagerWorking || _installing) return null;
         var locator = VelopackLocator.Current;
         if (locator.CurrentlyInstalledVersion == null)
         {
             ReportManager("开发目录不支持自更新，请使用正式安装版或便携版。");
-            return;
+            return null;
         }
-        if (background && File.Exists(Path.Combine(RecoveryDir, "paused"))) return;
+        if (background && File.Exists(Path.Combine(RecoveryDir, "paused"))) return null;
         using var token = _transfer = new CancellationTokenSource();
         var download = false;
+        string? availableTag = null;
         ReportManager("正在检查已签名的版本索引…");
         try
         {
@@ -82,12 +83,15 @@ public sealed partial class ManagerContext
             var bytes = offer?.DeltasToTarget is { Length: > 0 } deltas ? deltas.Sum(x => x.Size) : target.Size;
             ReportManager(ready ? "更新已就绪" : available ? $"发现新版，预计 {bytes / 1048576d:F1} MiB" : "已是最新版本");
             download = background && ConfigStore.Current.AutoDownloadManager && available && !ready;
-            if (available && !download) NotificationService.Show("管理器有新版本", source.Tag + " · 请打开更新和下载");
+            if (available) availableTag = source.Tag;
+            if (available && !background) NotificationService.Show("管理器有新版本", source.Tag + " · 请打开更新和下载");
         }
         catch (OperationCanceledException) { ReportManager("已取消检查"); }
         catch (Exception ex) { ReportManager("检查失败：" + ex.Message); AddLog(ManagerStatus); }
         finally { _transfer = null; ManagerChanged?.Invoke(); }
-        if (download) await DownloadManagerAsync();
+        // 弹窗只等待版本检查，后台下载继续遵守用户设置。
+        if (download) _ = DownloadManagerAsync();
+        return availableTag;
     }
 
     public async Task DownloadManagerAsync()

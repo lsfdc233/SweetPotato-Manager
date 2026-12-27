@@ -267,7 +267,7 @@
                     <TextBlock x:Name="TransferText" Style="{StaticResource Hint}" Visibility="Collapsed"/>
                 </StackPanel>
             </StackPanel>
-            <StackPanel Grid.Row="2" Margin="0,10,0,0" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,5">
+            <StackPanel x:Name="PackFilters" Grid.Row="2" Margin="0,10,0,0" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1" Padding="0,0,0,5">
                 <Grid x:Name="FilterBar" ColumnSpacing="4" MinHeight="34">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
