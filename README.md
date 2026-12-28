@@ -127,7 +127,7 @@ SweetPotatoClient 的 Windows 原生 Manager，WinUI 3 / C#/.NET。
 
 详见[更新中心的行为、状态文件和测试](docs/update-center.md)。
 
-## 远程仓库与更新回退
+## 远程仓库与管理器更新
 
 主仓库：
 
@@ -147,15 +147,9 @@ https://git.lsfstudio.top:21619/LiSFeDCo/SweetPotatoClient-Updater
 https://gh-proxy.com/
 ```
 
-Manager 检查更新顺序：
+管理器通过 GitHub 原站和 gh-proxy.com 同时检查版本，在通过签名校验的结果中选择较新版本。下载完整包或差分包时也会同时连接两条线路，较快的一路继续下载。如果传输中断或校验失败，管理器会尝试另一条线路。
 
-```text
-GitHub 主仓库
-→ GitHub 资产经 gh-proxy
-→ Forgejo 备用仓库
-```
-
-任一源失败自动尝试下一个；贡献者从 GitHub 主仓库拉取。
+如果两条线路都不可用，可点击「关于 → 备用仓库 · Forgejo」，再从仓库的发布页手动下载管理器。Forgejo 不参与管理器自动更新。整合包更新仍使用原有仓库。
 
 ## 构建开发版
 

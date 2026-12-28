@@ -93,5 +93,6 @@ internal static class ManagerUpdateTests
         File.WriteAllText(path, "changed");
         check(Reject(() => ReleaseService.Verify(path, valid.Latest, default).GetAwaiter().GetResult()),
             "same-size corruption rejected before installation");
+        await ManagerRaceTests.Run(Path.Combine(root, "race"), key, check);
     }
 }

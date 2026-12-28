@@ -232,7 +232,7 @@ https://git.lsfstudio.top:21619/LiSFeDCo/SweetPotatoClient-Updater
 https://gh-proxy.com/
 ```
 
-- 检查/下载顺序：GitHub 主仓库 → gh-proxy → Forgejo 备用。
+- 管理器检查版本和下载更新包时仅让 GitHub 原站与 gh-proxy.com 竞速。Forgejo 保留为手动下载站，整合包更新继续使用原有仓库。
 - 贡献者从 GitHub 主仓库拉取；Forgejo 是镜像/备用。
 - GitHub 仓库必须使用 **SHA-1** 对象格式；SHA-1 与 SHA-256 仓库不能互推。
 - 发布时需同时推送 `main` 和 tag 到 `origin`（Forgejo）与 `gh`（GitHub）。

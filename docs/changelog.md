@@ -3,6 +3,10 @@
 > 当前版本文档。`≤ v0.0.7-00731` 的旧 Java 更新器日志见
 > [old-version/changelog.md](old-version/changelog.md)。
 
+## [v0.4.1-04165](releases/v0.4.1-04165.md)
+
+- 管理器检查更新和下载时由 GitHub 原站与 gh-proxy 竞速，断流或校验失败后换路重试。Forgejo 保留为手动下载入口。
+
 ## [v0.4.1-04160](releases/v0.4.1-04160.md)
 
 - 为主窗口、管理器更新和整合包导入窗口加入全局磨砂玻璃，首页磁贴、快捷设置和对话框跟随系统主题。

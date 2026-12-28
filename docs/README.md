@@ -98,7 +98,7 @@ SweetPotatoClient 的 Windows 原生管理器，负责：
 | `Services/AppEnvironment.cs` | 路径、客户端判定、`version.txt`、日志 |
 | `Services/ClientService.cs` | 安装、增量更新、恢复、options/PCL |
 | `Services/MinecraftLauncher.cs` | 版本 JSON、libraries/assets、Java 参数与启动 |
-| `Services/ReleaseService.cs` | GitHub 主仓库、gh-proxy、Forgejo 备用检查/下载 |
+| `Services/ReleaseService.cs` | 管理器更新检查与下载，GitHub 原站和 gh-proxy.com 双路竞速 |
 | `Services/ServerLinkService.cs` | 登录服务器 HTTPS/HTTP、TLS 指纹固定、上报与 Cookie |
 | `Services/RepositoryService.cs` | Forgejo/Gitea 仓库 API（预览/兼容） |
 | `Services/Git/GitSmartHttpClient.cs` | Git smart HTTP v2 发现、ls-refs、fetch |

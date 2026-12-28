@@ -41,7 +41,7 @@ MainWindow
    │  ├─ RepositoryService      Forgejo API（预览/兼容）
    │  ├─ PclService
    │  └─ OptionsBackupService
-   ├─ ReleaseService ────────── GitHub / gh-proxy / Forgejo
+   ├─ ReleaseService ────────── GitHub 原站与 gh-proxy.com 竞速
    ├─ MinecraftLauncher ─────── version JSON / Java 启动
    ├─ PlayerService ─────────── Mojang API
    ├─ NotificationService ───── Windows App SDK

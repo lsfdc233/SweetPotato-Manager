@@ -59,7 +59,7 @@ public sealed partial class ManagerContext
         using var token = _transfer = new CancellationTokenSource();
         var download = false;
         string? availableTag = null;
-        ReportManager("正在检查已签名的版本索引…");
+        ReportManager("正在通过 GitHub 和 gh-proxy 检查更新…");
         try
         {
             var source = await ReleaseService.Discover(ConfigStore.Current.PreviewManager, token.Token);
@@ -114,7 +114,7 @@ public sealed partial class ManagerContext
         if (_offer == null || _updater == null || ManagerWorking || _installing || ManagerReady) return;
         using var token = _transfer = new CancellationTokenSource();
         ManagerDownloading = true;
-        ReportManager("开始下载…");
+        ReportManager("正在选择更快的下载线路…");
         try
         {
             var offer = _offer;

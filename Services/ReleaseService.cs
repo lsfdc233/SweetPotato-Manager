@@ -17,6 +17,7 @@ internal sealed class ReleaseService : Velopack.Sources.IUpdateSource
     internal const string Index = "releases.win-x64.json";
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(12) };
     static ReleaseService() => Http.DefaultRequestHeaders.UserAgent.ParseAdd("SPCM/" + AppInfo.Version);
+    private HttpClient _client = Http;
     private readonly string[] _roots;
     private readonly VelopackAssetFeed _feed;
     public VelopackAsset Latest { get; }
@@ -24,7 +25,7 @@ internal sealed class ReleaseService : Velopack.Sources.IUpdateSource
     internal DateTimeOffset? BuiltAt { get; private set; }
     internal DateTimeOffset? PublishedAt { get; private set; }
     internal string? ReleaseBody { get; private set; }
-    internal string Site { get; private set; } = AppInfo.ManagerMainRepo;
+    internal string Site => AppInfo.ManagerMainRepo;
     internal string ReleaseUrl => $"{Site}/releases/tag/{Tag}";
     internal string FullUrl => $"{Site}/releases/download/{Tag}/{Latest.FileName}";
     public string? DeltaBase { get; private set; }
@@ -70,25 +71,30 @@ internal sealed class ReleaseService : Velopack.Sources.IUpdateSource
         return source;
     }
 
-    private static async Task<byte[]> Small(string url, CancellationToken ct)
+    private static async Task<byte[]> Small(HttpClient client, string url, CancellationToken ct)
     {
-        using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+        using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
         response.EnsureSuccessStatusCode();
         await response.Content.LoadIntoBufferAsync(4 * 1024 * 1024, ct);
         return await response.Content.ReadAsByteArrayAsync(ct);
     }
 
-    internal static async Task<ReleaseService> Discover(bool preview, CancellationToken token)
+    internal static Task<ReleaseService> Discover(bool preview, CancellationToken token) =>
+        Discover(preview, token, Http, Key);
+
+    internal static async Task<ReleaseService> Discover(bool preview, CancellationToken token,
+        HttpClient client, string publicKey)
     {
-        var errors = new List<string>();
-        async Task<ReleaseService?> Read(string api, string site)
+        using var race = CancellationTokenSource.CreateLinkedTokenSource(token);
+        race.CancelAfter(TimeSpan.FromSeconds(25));
+        var ct = race.Token;
+        string? directTag = null;
+        async Task<ReleaseService?> Read(string prefix)
         {
             try
             {
-                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-                timeout.CancelAfter(TimeSpan.FromSeconds(25));
-                var ct = timeout.Token;
-                using var list = JsonDocument.Parse(await Small(preview ? api.Replace("/latest", "") : api, ct));
+                var api = prefix + AppInfo.ManagerMainReleaseApi;
+                using var list = JsonDocument.Parse(await Small(client, preview ? api.Replace("/latest", "") : api, ct));
                 var releases = preview ? list.RootElement.EnumerateArray().ToArray() : new[] { list.RootElement };
                 var choices = new List<ReleaseService>();
                 foreach (var release in releases.Where(r => !r.GetProperty("draft").GetBoolean())
@@ -97,13 +103,14 @@ internal sealed class ReleaseService : Velopack.Sources.IUpdateSource
                 {
                     var tag = release.GetProperty("tag_name").GetString()!;
                     if (!Regex.IsMatch(tag, @"^v\d+\.\d+\.\d+-\d{5}(-preview\.\d+)?\z")) continue;
-                    var root = site + "/releases/download/" + tag + "/";
-                    var data = await Small(root + Index, ct);
-                    var sig = await Small(root + Index + ".sig", ct);
-                    var verified = Validate(data, sig, tag, preview, [root], Key);
-                    // 展示元数据仅来自同一条 Release。下载目标与版本仍由验签后的索引决定。
-                    verified.Site = site.StartsWith(AppInfo.GhProxyPrefix, StringComparison.Ordinal)
-                        ? AppInfo.ManagerMainRepo : site;
+                    if (prefix.Length == 0 && !preview) Volatile.Write(ref directTag, tag);
+                    var direct = $"{AppInfo.ManagerMainRepo}/releases/download/{tag}/";
+                    var index = prefix + direct + Index;
+                    var pair = await Task.WhenAll(Small(client, index, ct), Small(client, index + ".sig", ct));
+                    // 每条线路独立读取并验签。两条下载路径都固定到同一个已验证的版本。
+                    var verified = Validate(pair[0], pair[1], tag, preview,
+                        [direct, AppInfo.GhProxyPrefix + direct], publicKey);
+                    verified._client = client;
                     if (release.TryGetProperty("body", out var body) && body.ValueKind == JsonValueKind.String)
                         verified.ReleaseBody = body.GetString();
                     if (release.TryGetProperty("published_at", out var date) &&
@@ -113,28 +120,41 @@ internal sealed class ReleaseService : Velopack.Sources.IUpdateSource
                 }
                 return choices.MaxBy(x => x.Latest.Version);
             }
-            catch (Exception ex) when (!token.IsCancellationRequested)
+            catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                lock (errors) errors.Add(ex.Message);
+                // 一条线路的网络、格式或签名错误不能终止另一条线路。
+                System.Diagnostics.Debug.WriteLine($"Manager release ({prefix}GitHub): {ex.Message}");
                 return null;
             }
         }
-        var gh = AppInfo.ManagerMainRepo;
-        var sources = await Task.WhenAll(Read(AppInfo.ManagerMainReleaseApi, gh),
-            Read(AppInfo.ManagerBackupReleaseApi, AppInfo.ManagerRepo[..^4]));
-        if (sources[0] == null)
-            sources[0] = await Read(AppInfo.GhProxyPrefix + AppInfo.ManagerMainReleaseApi, AppInfo.GhProxyPrefix + gh);
-        token.ThrowIfCancellationRequested();
-        var best = sources.OfType<ReleaseService>().MaxBy(x => x.Latest.Version)
-            ?? throw new IOException("无法获取已签名的版本索引。" + errors.FirstOrDefault());
-        var roots = sources.OfType<ReleaseService>().Where(x => x.Tag == best.Tag && x.Latest.SHA256 == best.Latest.SHA256)
-            .SelectMany(x => x._roots).ToList();
-        if (roots[0].StartsWith(gh, StringComparison.Ordinal)) roots.Add(AppInfo.GhProxyPrefix + roots[0]);
-        return new(best.Tag, roots.ToArray(), best._feed)
+
+        try
         {
-            _inventory = best._inventory, DeltaBase = best.DeltaBase, Site = best.Site,
-            ReleaseBody = best.ReleaseBody, PublishedAt = best.PublishedAt, BuiltAt = best.BuiltAt
-        };
+            var direct = Read("");
+            var proxy = Read(AppInfo.GhProxyPrefix);
+            var first = await Task.WhenAny(direct, proxy).WaitAsync(token);
+            var other = first == direct ? proxy : direct;
+            var best = await first;
+            if (best == null)
+                best = await other.WaitAsync(token);
+            else
+            {
+                // 代理可能缓存旧版。短暂等待原站追上，但不让失联原站拖满整个超时。
+                if (first == proxy && !direct.IsCompleted)
+                {
+                    await Task.WhenAny(direct, Task.Delay(TimeSpan.FromSeconds(1), token));
+                    // 若原站已报告不同标签，再给它一点时间验签。未签名的标签不能决定版本。
+                    if (!direct.IsCompleted && Volatile.Read(ref directTag) is { } tag && tag != best.Tag)
+                        await Task.WhenAny(direct, Task.Delay(TimeSpan.FromSeconds(4), token));
+                }
+                if (other.IsCompletedSuccessfully && await other is { } candidate &&
+                    candidate.Latest.Version > best.Latest.Version)
+                    best = candidate;
+            }
+            token.ThrowIfCancellationRequested();
+            return best ?? throw new IOException("GitHub 和 gh-proxy 均未返回有效的已签名版本索引。");
+        }
+        finally { await race.CancelAsync(); }
     }
 
     public Task<VelopackAssetFeed> GetReleaseFeed(IVelopackLogger logger, string? appId, string? channel,
@@ -171,31 +191,92 @@ internal sealed class ReleaseService : Velopack.Sources.IUpdateSource
     public async Task DownloadReleaseEntry(IVelopackLogger logger, VelopackAsset asset, string localFile,
         Action<int> progress, CancellationToken cancelToken)
     {
-        Exception? error = null;
-        foreach (var root in _roots)
+        if (_roots.Length != 2) throw new InvalidOperationException("缺少管理器更新线路");
+        using var direct = CancellationTokenSource.CreateLinkedTokenSource(cancelToken);
+        using var proxy = CancellationTokenSource.CreateLinkedTokenSource(cancelToken);
+        var timeouts = new[] { direct, proxy };
+        int winner = -1, last = -1;
+        void Report(int percent)
+        {
+            if (percent > last) progress(last = percent);
+        }
+
+        // 竞速只读开头，不为每条线路各下载一整份。只有选中的流能写暂存文件。
+        async Task<Exception?> Race(int lane)
         {
             try
             {
-                using var response = await Http.GetAsync(root + asset.FileName, HttpCompletionOption.ResponseHeadersRead, cancelToken);
-                response.EnsureSuccessStatusCode();
-                await using var input = await response.Content.ReadAsStreamAsync(cancelToken);
-                await using (var output = File.Create(localFile))
+                await Fetch(_roots[lane], asset, localFile, Report, timeouts[lane], () =>
                 {
-                    byte[] buffer = new byte[81920];
-                    int last = -1;
-                    while (await input.ReadAsync(buffer, cancelToken) is int count && count > 0)
-                    {
-                        if (output.Position + count > asset.Size) throw new InvalidDataException("超出更新包声明大小");
-                        await output.WriteAsync(buffer.AsMemory(0, count), cancelToken);
-                        int percent = (int)(output.Position * 100 / asset.Size);
-                        if (last != percent) progress(last = percent);
-                    }
-                }
-                await Verify(localFile, asset, cancelToken);
-                return;
+                    if (Interlocked.CompareExchange(ref winner, lane, -1) != -1) return false;
+                    timeouts[1 - lane].Cancel();
+                    return true;
+                });
+                return null;
             }
-            catch (Exception ex) when (!cancelToken.IsCancellationRequested) { error = ex; }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { return ex; }
         }
-        throw new IOException("下载失败，请重试。", error);
+
+        var results = await Task.WhenAll(Race(0), Race(1));
+        cancelToken.ThrowIfCancellationRequested();
+        if (winner < 0) throw new IOException("GitHub 和 gh-proxy 均无法下载更新包。", results[0] ?? results[1]);
+        if (results[winner] == null) return;
+
+        // 已选中的连接也可能断流或返回损坏的内容。重新从另一条线路完整获取一次。
+        using var retry = CancellationTokenSource.CreateLinkedTokenSource(cancelToken);
+        try { await Fetch(_roots[1 - winner], asset, localFile, Report, retry, () => true); }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            cancelToken.ThrowIfCancellationRequested();
+            throw new IOException("两条线路均未能下载并校验更新包。", ex);
+        }
+    }
+
+    private async Task Fetch(string root, VelopackAsset asset, string destination, Action<int> report,
+        CancellationTokenSource timeout, Func<bool> select)
+    {
+        var ct = timeout.Token;
+        var idle = TimeSpan.FromSeconds(30);
+        timeout.CancelAfter(idle);
+        using var response = await _client.GetAsync(root + asset.FileName, HttpCompletionOption.ResponseHeadersRead, ct);
+        response.EnsureSuccessStatusCode();
+        if (response.Content.Headers.ContentLength is long length && length != asset.Size)
+            throw new InvalidDataException("更新包大小与签名索引不符");
+        await using var input = await response.Content.ReadAsStreamAsync(ct);
+        var buffer = new byte[(int)Math.Min(512 * 1024, asset.Size)];
+        // 超时限制等待下一批数据的时间，避免慢速但持续传输的连接被误判。
+        for (int offset = 0; offset < buffer.Length;)
+        {
+            timeout.CancelAfter(idle);
+            int received = await input.ReadAsync(buffer.AsMemory(offset), ct);
+            if (received == 0) throw new EndOfStreamException("更新包提前结束");
+            offset += received;
+        }
+        ct.ThrowIfCancellationRequested();
+        if (!select()) return;
+
+        var temp = destination + "." + Guid.NewGuid().ToString("N") + ".part";
+        try
+        {
+            await using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                81920, FileOptions.Asynchronous | FileOptions.SequentialScan))
+            {
+                int count = buffer.Length;
+                do
+                {
+                    if (output.Position + count > asset.Size) throw new InvalidDataException("超出更新包声明大小");
+                    await output.WriteAsync(buffer.AsMemory(0, count), ct);
+                    report((int)Math.Min(99, output.Position * 100 / asset.Size));
+                    timeout.CancelAfter(idle);
+                    count = await input.ReadAsync(buffer, ct);
+                } while (count > 0);
+            }
+            timeout.CancelAfter(Timeout.InfiniteTimeSpan);
+            await Verify(temp, asset, ct);
+            ct.ThrowIfCancellationRequested();
+            File.Move(temp, destination, overwrite: true);
+            report(100);
+        }
+        finally { File.Delete(temp); }
     }
 }

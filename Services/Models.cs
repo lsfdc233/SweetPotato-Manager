@@ -122,7 +122,7 @@ public static class AppInfo
     /// <summary>运行中的 Manager 由 ConfigStore 同步；测试/独立工具默认使用官方地址。</summary>
     public static string ActiveClientRepository { get; set; } = ClientRepositoryGit;
 
-    public const string Version = "v0.4.1-04160";
+    public const string Version = "v0.4.1-04165";
     public const string ClientRepositoryApi =
         "https://git.lsfstudio.top:21619/api/v1/repos/LiSFeDCo/SweetPotatoClient";
     public const string ClientRepositoryGit =
@@ -132,8 +132,6 @@ public static class AppInfo
     public const string ManagerBackupRepo = ManagerRepo;
     public const string ManagerMainApi = "https://api.github.com/repos/lsfdc233/SweetPotatoClient-Manager";
     public const string ManagerMainReleaseApi = ManagerMainApi + "/releases/latest";
-    public const string ManagerBackupReleaseApi =
-        "https://git.lsfstudio.top:21619/api/v1/repos/LiSFeDCo/SweetPotatoClient-Updater/releases/latest";
     public const string GhProxyPrefix = "https://gh-proxy.com/";
     public const string ServerAddress = "ce.lsfstudio.top:25555";
     public const string ServerCertificateSha256 =
