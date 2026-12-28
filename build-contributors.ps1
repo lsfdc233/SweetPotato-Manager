@@ -1,6 +1,9 @@
 #Requires -Version 7.4
 param([Parameter(Mandatory)][string]$Output)
 $ErrorActionPreference = 'Stop'
+# MSBuild may launch PowerShell with the system OEM code page. gh emits UTF-8.
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+$OutputEncoding = [Console]::OutputEncoding
 $repo = 'repos/lsfdc233/SweetPotatoClient-Manager'
 $Output = [IO.Path]::GetFullPath($Output)
 New-Item -ItemType Directory -Force $Output | Out-Null
