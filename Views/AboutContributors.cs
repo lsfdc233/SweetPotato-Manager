@@ -14,7 +14,7 @@ public sealed partial class AboutPage
 {
     private CancellationTokenSource? _refresh;
     private Contributor[] _ranking = [];
-    private static string RankingPath => Path.Combine(AppEnvironment.DataRoot, "Cache", "contributors.json");
+    private Contributor[]? _snapshot;
     private readonly Storyboard _float = new();
     private double _zoom = 1, _x, _y;
 
@@ -40,29 +40,18 @@ public sealed partial class AboutPage
         var service = ContributorService.GitHub;
         try
         {
-            if (_ranking.Length == 0)
-            {
-                _ranking = service.Restore(RankingPath);
-                ContributorList.ItemsSource = _ranking;
-            }
-            if (_ranking.Length > 0 && Wall.Children.Count == 0) BuildWall();
+            _snapshot ??= service.Snapshot();
+            if (_ranking.Length == 0) ShowRanking(_snapshot);
+            if (Wall.Children.Count == 0) BuildWall();
             var people = await service.Load(request.Token);
             request.Token.ThrowIfCancellationRequested();
-            if (people.Length == 0) throw new InvalidDataException();
-            if (people[0].Added == null)
+            if (people.Length == 0 || people[0].Added == null)
             {
-                ShowStatus("GitHub 暂未提供增删行数。");
-                if (_ranking.FirstOrDefault()?.Added != null)
-                {
-                    ShowStatus("GitHub 正在生成统计，暂时显示上次排名。");
-                    return;
-                }
+                ShowRanking(_snapshot);
+                ShowStatus("GitHub 暂未提供完整统计。");
+                return;
             }
-            if (_ranking.SequenceEqual(people)) return;
-            _ = Task.Run(() => ContributorService.Save(RankingPath, people));
-            _ranking = people;
-            ContributorList.ItemsSource = people;
-            BuildWall();
+            ShowRanking(people);
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException
                                    or InvalidDataException or KeyNotFoundException or InvalidOperationException or OverflowException or FormatException)
@@ -70,7 +59,8 @@ public sealed partial class AboutPage
             if (_refresh != request || !IsLoaded) return;
             var reason = ex is HttpRequestException { StatusCode: System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.TooManyRequests }
                 ? $"GitHub 请求受限，请在 {service.RetryAfter.ToLocalTime():HH:mm:ss} 后刷新。" : "暂时无法获取 GitHub 贡献统计。";
-            ShowStatus(reason + (_ranking.Length == 0 ? "请稍后刷新。" : "已保留上次排名。"));
+            if (_snapshot != null) ShowRanking(_snapshot);
+            ShowStatus(reason);
         }
         finally
         {
@@ -81,6 +71,16 @@ public sealed partial class AboutPage
                 ContributorBusy.IsActive = false;
             }
         }
+    }
+
+    private void ShowRanking(Contributor[] people)
+    {
+        RankSnapshot.Visibility = WallSnapshot.Visibility =
+            ReferenceEquals(people, _snapshot) ? Visibility.Visible : Visibility.Collapsed;
+        if (_ranking.SequenceEqual(people)) return;
+        _ranking = people;
+        ContributorList.ItemsSource = people;
+        BuildWall();
     }
 
     private void ShowStatus(string message)

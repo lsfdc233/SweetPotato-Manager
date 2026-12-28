@@ -87,6 +87,14 @@ $data.SpcmFiles = Get-PackageInventory (Join-Path $Output $full[0].FileName)
 $data | ConvertTo-Json -Depth 10 -Compress | Set-Content $index -Encoding utf8NoBOM
 $bundle = Join-Path $Output 'SPCM-win-x64-Portable.zip'
 $names = (Get-PackageInventory $bundle).Keys
+$contributors = @(Get-Content "obj/Release/contributors/Contributors.json" -Raw | ConvertFrom-Json | ForEach-Object { $_ })
+if (!$contributors.Count) { throw 'Missing contributors' }
+foreach ($person in $contributors) {
+    $avatar = "Assets/ContributorAvatars/$($person.Id).$($person.AvatarExtension)"
+    if ($names -notcontains "current/$avatar" -or !$data.SpcmFiles.ContainsKey("lib/app/$avatar")) {
+        throw "Missing offline avatar: $avatar"
+    }
+}
 foreach ($file in 'current/SweetPotato Manager.exe','current/Views/CrashPage.xbf','current/Views/ManagerUpdateWindow.xbf',
     'current/Markdig.dll','current/legal/Markdig.LICENSE.txt','current/Recovery.exe','current/Velopack.dll','current/Assets/spcm-tsnet.exe',
     'current/Views/AboutPage.xbf','current/Assets/IconPacks/Default/refresh-cw.svg','current/Assets/IconPacks/Default/arrow-up-narrow-wide.svg',

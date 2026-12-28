@@ -21,6 +21,7 @@
     <ApplicationIcon>icon.ico</ApplicationIcon>
     <AssemblyName>SweetPotato Manager</AssemblyName>
     <Version>0.4.1</Version>
+    <ContributorDir>$(MSBuildProjectDirectory)\obj\$(Configuration)\contributors</ContributorDir>
     <FileVersion>0.4.1.4150</FileVersion>
     <AssemblyVersion>0.4.1.0</AssemblyVersion>
     <InformationalVersion>v0.4.1-04150</InformationalVersion>
@@ -42,7 +43,7 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="docs/releases/$(InformationalVersion).md" LogicalName="ManagerRelease.md" />
-    <EmbeddedResource Include="Assets/contributors.json" LogicalName="Contributors.json" />
+    <EmbeddedResource Include="$(ContributorDir)\Contributors.json" LogicalName="Contributors.json" />
     <EmbeddedResource Include="Assets/NeoForge-21.1.264.sha256" LogicalName="NeoForge.sha256" />
     <Content Update="Assets/IconPacks/Default.ttf" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets/IconPacks/Default/**/*" CopyToOutputDirectory="PreserveNewest" />
@@ -65,6 +66,15 @@
     <None Remove="PCL-CE\**" />
     <EmbeddedResource Remove="PCL-CE\**" />
   </ItemGroup>
+  <Target Name="FetchContributors" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildProjectDirectory)\build-contributors.ps1&quot; -Output &quot;$(ContributorDir)&quot;" />
+    <ReadLinesFromFile File="$(ContributorDir)\avatars.txt">
+      <Output TaskParameter="Lines" ItemName="ContributorAvatar" />
+    </ReadLinesFromFile>
+    <ItemGroup>
+      <Content Include="@(ContributorAvatar->'$(ContributorDir)\%(Identity)')" Link="Assets\ContributorAvatars\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
   <Target Name="BuildRecovery" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
     <Exec Command="&quot;$(SystemRoot)\Microsoft.NET\Framework64\v4.0.30319\csc.exe&quot; /nologo /target:winexe /codepage:65001 /optimize+ /win32icon:icon.ico /out:&quot;$(TargetDir)Recovery.exe&quot; Native\Recovery.cs" />
   </Target>

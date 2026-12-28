@@ -79,7 +79,9 @@ internal static class StartupUpdateTests
         check(html.Descendants<LinkInline>().Single().Url == imageUrl + "?a=1&b=2" && !html.Descendants<HtmlInline>().Any(),
             "decode HTML entities without executing attributes or interpreting alt as Markdown");
         var adjacent = ManagerReleaseNotes.Parse(tag + "\r\n说明\n" + tag, version);
-        check(adjacent.Descendants<LinkInline>().Count(i => i.IsImage) == 2, "adjacent GitHub pictures and caption");
+        var grouped = adjacent.OfType<ParagraphBlock>().Single().Inline!;
+        check(grouped.OfType<LinkInline>().Count(i => i.IsImage) == 2 && grouped.OfType<LiteralInline>().Any(i => i.Content.ToString() == "说明"),
+              "adjacent GitHub pictures and caption are siblings");
         var samples = ManagerReleaseNotes.Parse($"~~~html\n{tag}\n~~~\n\n`{tag}`\n\n\\{tag}");
         check(!samples.Descendants<LinkInline>().Any(x => x.IsImage), "escaped and code example image tags stay literal");
         check(new[] { "file:///a", "http://github.com/a", "https://example.com/a", "https://github.com:4433/a",

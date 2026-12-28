@@ -46,6 +46,8 @@ jobs:
           }
 
       - name: Build and check unsigned Velopack and Inno Setup assets
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
           dotnet tool install --tool-path "$env:RUNNER_TEMP/velo" vpk --version 1.2.161

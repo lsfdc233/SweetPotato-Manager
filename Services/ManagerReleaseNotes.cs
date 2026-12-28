@@ -48,7 +48,7 @@ internal static class ManagerReleaseNotes
                     alt = WebUtility.HtmlDecode(values[i].Value);
             }
             if (SafeUrl(src) is not { } uri || !InlineImage(uri)) return false;
-            var image = new LinkInline { IsImage = true, Url = uri.AbsoluteUri };
+            var image = new LinkInline { IsImage = true, IsClosed = true, Url = uri.AbsoluteUri };
             if (!string.IsNullOrWhiteSpace(alt)) image.AppendChild(new LiteralInline(alt));
             processor.Inline = image;
             slice.Start += tag.Length;

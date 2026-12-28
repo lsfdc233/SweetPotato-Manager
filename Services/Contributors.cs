@@ -8,7 +8,10 @@ internal sealed record Contributor(string Login, long Id, int Commits, long? Add
 {
     public string Name { get; init; } = Login;
     public string Profile => "https://github.com/" + Uri.EscapeDataString(Login);
-    public Uri Avatar => new($"https://avatars.githubusercontent.com/u/{Id}?s=192");
+    public string? AvatarExtension { get; init; }
+    public Uri Avatar => AvatarExtension is "jpg" or "png"
+        ? new($"ms-appx:///Assets/ContributorAvatars/{Id}.{AvatarExtension}")
+        : new($"https://avatars.githubusercontent.com/u/{Id}?s=192");
     public string Additions => Added is long n ? $"+{n}" : "—";
     public string Deletions => Removed is long n ? $"−{n}" : "—";
     public string Summary => $"{Name} (@{Login}) · {Commits} 次提交" +
@@ -22,38 +25,17 @@ internal sealed class ContributorService(HttpClient client)
     private readonly Dictionary<long, string> _names = new();
     public DateTimeOffset RetryAfter { get; private set; }
 
-    // Cache public data only. A fresh installation can show the build snapshot even
-    // when the anonymous GitHub quota for the current network is exhausted.
-    public Contributor[] Restore(string path)
+    public Contributor[] Snapshot()
     {
-        Contributor[] Read(Stream input)
-        {
-            var rows = JsonSerializer.Deserialize<Contributor[]>(input);
-            if (rows is not { Length: > 0 and <= 100 } || rows.Any(c => c == null || c.Id <= 0 ||
-                string.IsNullOrWhiteSpace(c.Name) || string.IsNullOrEmpty(c.Login) || !ValidLogin(c.Login)))
-                throw new InvalidDataException();
-            foreach (var c in rows) _names[c.Id] = c.Name;
-            return rows;
-        }
-        try
-        {
-            using var file = File.OpenRead(path);
-            if (file.Length <= 256 * 1024) return Read(file);
-        }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or JsonException) { }
-        using var resource = typeof(ContributorService).Assembly.GetManifestResourceStream("Contributors.json");
-        return resource == null ? [] : Read(resource);
-    }
-
-    public static void Save(string path, Contributor[] people)
-    {
-        if (people.Length == 0 || people[0].Added == null) return;
-        try
-        {
-            var json = JsonSerializer.SerializeToUtf8Bytes(people, new JsonSerializerOptions { IgnoreReadOnlyProperties = true });
-            AuthSkinService.WriteAtomic(path, json);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        using var resource = typeof(ContributorService).Assembly.GetManifestResourceStream("Contributors.json")
+            ?? throw new InvalidDataException("缺少发布时贡献者名单。");
+        var rows = JsonSerializer.Deserialize<Contributor[]>(resource);
+        if (rows is not { Length: > 0 } || rows.Any(c => c == null || c.Id <= 0 ||
+            string.IsNullOrWhiteSpace(c.Name) || string.IsNullOrEmpty(c.Login) || !ValidLogin(c.Login) ||
+            c.AvatarExtension is not ("jpg" or "png")))
+            throw new InvalidDataException("无效的贡献者名单。");
+        foreach (var c in rows) _names[c.Id] = c.Name;
+        return rows;
     }
 
     private async Task<HttpResponseMessage> Get(string url, CancellationToken token)

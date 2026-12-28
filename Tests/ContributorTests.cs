@@ -53,18 +53,12 @@ internal static class ContributorTests
             check(calls == 5 && ex.StatusCode == HttpStatusCode.TooManyRequests && service.RetryAfter > DateTimeOffset.UtcNow,
                 "honor rate limit cooldown without another network request");
         }
-        var folder = Directory.CreateTempSubdirectory("spcm-contributors-");
-        try
-        {
-            var file = Path.Combine(folder.FullName, "ranking.json");
-            var cache = new ContributorService(http);
-            check(cache.Restore(file).Length > 0, "first run has a bundled public ranking");
-            ContributorService.Save(file, first);
-            check(cache.Restore(file).SequenceEqual(first), "ranking and display names persist across launches");
-            File.WriteAllText(file, "broken");
-            check(cache.Restore(file).Length > 0, "corrupt local ranking falls back to bundled data");
-        }
-        finally { folder.Delete(true); }
+        var snapshot = service.Snapshot();
+        check(snapshot.Length > 0 && snapshot.All(person => person.Avatar.Scheme == "ms-appx"),
+            "release ranking and avatar URLs work offline");
+        check(snapshot.All(person => person.Added != null && person.Removed != null) &&
+              snapshot.Select(person => person.Commits).SequenceEqual(snapshot.Select(person => person.Commits).OrderDescending()),
+              "snapshot keeps public contribution totals and ranking");
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
         try { await service.Load(cancelled.Token); check(false, "cancelled"); }

@@ -111,6 +111,8 @@
                             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                 <FontIcon Glyph="&#xE716;" FontSize="16"/>
                                 <TextBlock Text="贡献者" FontSize="16" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="RankSnapshot" Text="版本发布时" FontSize="12" VerticalAlignment="Center"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" Visibility="Collapsed"/>
                                 <ProgressRing x:Name="ContributorBusy" Width="16" Height="16" IsActive="False"/>
                             </StackPanel>
                             <Button x:Name="RefreshContributors" HorizontalAlignment="Right" Style="{ThemeResource SubtleButtonStyle}"
@@ -151,6 +153,8 @@
                     <Grid Margin="18,0,12,6">
                         <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
                             <TextBlock Text="主要贡献者" FontWeight="SemiBold" FontSize="16"/>
+                            <TextBlock x:Name="WallSnapshot" Text="版本发布时" FontSize="12" VerticalAlignment="Center"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" Visibility="Collapsed"/>
                             <Border Background="{ThemeResource AccentFillColorDefaultBrush}" Padding="8,2" CornerRadius="12">
                                 <TextBlock x:Name="WallCount" FontSize="12" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"/>
                             </Border>
