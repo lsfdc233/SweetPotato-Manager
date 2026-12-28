@@ -1,6 +1,5 @@
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
 using WinRT.Interop;
 
@@ -15,7 +14,7 @@ public sealed partial class ModpackImportWindow : Window
     {
         InitializeComponent();
         Title = "导入整合包";
-        try { SystemBackdrop = new MicaBackdrop(); } catch { /* Windows 10 等不支持时使用默认背景 */ }
+        WindowGlass.Apply(this, Root);
         try
         {
             var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary);

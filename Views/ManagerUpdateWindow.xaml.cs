@@ -1,7 +1,6 @@
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using SweetPotatoManager.Services;
 using Velopack.Locators;
 using Windows.Graphics;
@@ -24,7 +23,7 @@ public sealed partial class ManagerUpdateWindow : Window
         _installed = installed;
         InitializeComponent();
         Title = "管理器更新";
-        try { SystemBackdrop = new MicaBackdrop(); } catch { }
+        WindowGlass.Apply(this, Layout);
         var locator = VelopackLocator.Current;
         Architecture.Text = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture + " · " +
             (locator.CurrentlyInstalledVersion == null ? "开发版" : locator.IsPortable ? "便携版" : "安装版");
@@ -47,7 +46,7 @@ public sealed partial class ManagerUpdateWindow : Window
         int height = Math.Min((int)(735 * scale), work.Height - 24);
         AppWindow.MoveAndResize(new RectInt32(work.X + (work.Width - width) / 2, work.Y + (work.Height - height) / 2, width, height));
         try { AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "icon.ico")); } catch { }
-        Layout.RequestedTheme = (owner.Content as FrameworkElement)?.ActualTheme ?? ElementTheme.Default;
+        Layout.RequestedTheme = (owner.Content as FrameworkElement)?.RequestedTheme ?? ElementTheme.Default;
         Refresh();
         Activate();
         if (manual && !_context.State.Manager.UpdateAvailable && !_context.ManagerWorking)

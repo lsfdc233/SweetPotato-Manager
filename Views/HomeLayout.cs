@@ -208,12 +208,12 @@ public sealed partial class OverviewPage
             Child = panel,
             CornerRadius = new CornerRadius(12),
             BorderThickness = new Thickness(1),
-            Background = ActualTheme == ElementTheme.Dark ? Color(0xffffff, 15) : Color(0xffffff, 205),
-            BorderBrush = Editing ? Color(0x569ee7) : ActualTheme == ElementTheme.Dark ? Color(0xffffff, 26) : Color(0x181e28, 26),
+            Style = (Style)Resources["HomeTileSurface"],
             Padding = new Thickness(pad, tile.Rows == 1 ? 6 : 12, pad, tile.Rows == 1 ? 6 : 12)
         };
         if (Editing)
         {
+            card.BorderBrush = Color(0x569ee7);
             card.CanDrag = true; card.AllowDrop = true;
             card.DragStarting += (_, args) => { _drag = tile.Key; args.Data.RequestedOperation = DataPackageOperation.Move; args.Data.SetText(tile.Key); };
             card.DragOver += (_, args) => { if (_drag != null) { args.AcceptedOperation = DataPackageOperation.Move; card.Opacity = .65; } };

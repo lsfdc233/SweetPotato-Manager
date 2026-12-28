@@ -4,6 +4,8 @@
 
 采用 Microsoft Store「更新和下载」的紧凑列表。一个滚动区域承载分组、组件与版本说明。搜索和主操作始终可见，玩家能在确认前确定将处理哪些文件。
 
+主窗口、管理器更新和整合包导入窗口通过 `WindowGlass.Apply` 使用同一套桌面亚克力背景。窗口根节点先声明 `ApplicationPageBackgroundThemeBrush`，材质挂载成功后才切换为透明。页面保留透明底色，用主题画刷区分内容区与卡片，避免给每个列表项单独叠加模糊效果。
+
 ## 2. 色彩
 
 沿用 WinUI 主题资源，以兼容浅色、深色和系统强调色。分组标题使用 CardBackgroundFillColorSecondaryBrush，项目使用 CardBackgroundFillColorDefaultBrush，边线使用 CardStrokeColorDefaultBrush。次要说明使用 TextFillColorSecondaryBrush。状态必须有文字。

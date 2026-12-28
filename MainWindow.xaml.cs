@@ -76,7 +76,7 @@ public sealed partial class MainWindow : Window
         Title = "神秘红薯管理器";
         PaneVersion.Text = AppInfo.Version;
         ResizeAndCenter(1280, 820);
-        ApplyBackdrop();
+        WindowGlass.Apply(this, RootGrid);
         ConfigureCaption();
         InputFocus.Attach(RootGrid, ContentFrame);
 
@@ -576,18 +576,6 @@ public sealed partial class MainWindow : Window
         if (ContentFrame.CurrentSourcePageType != typeof(OverviewPage))
         {
             ContentFrame.Navigate(typeof(OverviewPage));
-        }
-    }
-
-    private void ApplyBackdrop()
-    {
-        try
-        {
-            SystemBackdrop = new MicaBackdrop();
-        }
-        catch
-        {
-            // Windows 10 / 不支持 Mica 时使用默认背景
         }
     }
 
