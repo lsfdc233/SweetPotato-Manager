@@ -67,9 +67,27 @@ internal static class StartupUpdateTests
               notes.Descendants<LinkInline>().Any(x => !x.IsImage) && notes.Descendants<EmphasisInline>().Any() &&
               notes.Descendants<CodeInline>().Any() && !notes.Descendants<HtmlInline>().Any() && !notes.OfType<HtmlBlock>().Any(),
               "native Markdown model preserves structured release content without executable HTML");
-        check(ManagerReleaseNotes.WithTitle(version, "更新说明") == $"# {version}\n\n更新说明" &&
-            ManagerReleaseNotes.WithTitle(version, "\n# 已有标题") == "# 已有标题",
+        check(ManagerReleaseNotes.Parse("更新说明", version)[0] is HeadingBlock { Level: 1 } &&
+            ManagerReleaseNotes.Parse("\n# 已有标题", version).Count == 1,
             "release body includes a title without duplicating the Markdown heading");
+        const string imageUrl = "https://github.com/user-attachments/assets/873dba6a-9e8e-4a4b-a2fe-8dd7cda43a16";
+        const string tag = "<img width=\"1920\" height=\"1140\" alt=\"638E739F5FB29727B56653E1423815BA\" src=\"" + imageUrl + "\" />";
+        var actual = ManagerReleaseNotes.Parse(tag + "\r\n# v0.4.1-04149\r\n\r\n## 关于页", "v0.4.1-04149");
+        check(actual[0] is ParagraphBlock { Inline.FirstChild: LinkInline { IsImage: true, Url: imageUrl, NextSibling: null } } &&
+              actual.OfType<HeadingBlock>().Count(h => h.Level == 1) == 1, "GitHub pasted image before H1 is a standalone image with one title");
+        var html = ManagerReleaseNotes.Parse($"<IMG SRC='{imageUrl}?a=1&amp;b=2' alt='[x](y)' onload='ignored'>");
+        check(html.Descendants<LinkInline>().Single().Url == imageUrl + "?a=1&b=2" && !html.Descendants<HtmlInline>().Any(),
+            "decode HTML entities without executing attributes or interpreting alt as Markdown");
+        var adjacent = ManagerReleaseNotes.Parse(tag + "\r\n说明\n" + tag, version);
+        check(adjacent.Descendants<LinkInline>().Count(i => i.IsImage) == 2, "adjacent GitHub pictures and caption");
+        var samples = ManagerReleaseNotes.Parse($"~~~html\n{tag}\n~~~\n\n`{tag}`\n\n\\{tag}");
+        check(!samples.Descendants<LinkInline>().Any(x => x.IsImage), "escaped and code example image tags stay literal");
+        check(new[] { "file:///a", "http://github.com/a", "https://example.com/a", "https://github.com:4433/a",
+            "https://name@github.com/a", "https://github.com.evil.test/a", "data:text/html,abc" }
+            .All(url => !ManagerReleaseNotes.Parse($"<img src='{url}'>").Descendants<LinkInline>().Any(i => i.IsImage)),
+            "HTML images require an allowed HTTPS host and port");
+        check(!ManagerReleaseNotes.Parse($"<img data-src='{imageUrl}'>\n\n<img src='{imageUrl}' src='{imageUrl}'>")
+            .Descendants<LinkInline>().Any(i => i.IsImage), "reject ambiguous image attributes");
         check(new[] { "javascript:alert(0)", "file:///C:/test", "http://example.com", "https://localhost/test",
             "https://name@example.com/", "https://127.0.0.1/file", "ms-settings:about" }
             .All(url => ManagerReleaseNotes.SafeUrl(url) == null) &&

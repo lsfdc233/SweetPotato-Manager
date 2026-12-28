@@ -47,6 +47,24 @@ internal static class ContributorTests
         check(fallback.Commits == 9 && fallback.Additions == "—" && fallback.Deletions == "—", "missing GitHub stats never shown as zero");
         try { await service.Load(default); check(false, "rate limit must fail"); }
         catch (HttpRequestException ex) { check(ex.StatusCode == HttpStatusCode.Forbidden, "rate limit surfaced to cached view"); }
+        try { await service.Load(default); check(false, "cooldown must block"); }
+        catch (HttpRequestException ex)
+        {
+            check(calls == 5 && ex.StatusCode == HttpStatusCode.TooManyRequests && service.RetryAfter > DateTimeOffset.UtcNow,
+                "honor rate limit cooldown without another network request");
+        }
+        var folder = Directory.CreateTempSubdirectory("spcm-contributors-");
+        try
+        {
+            var file = Path.Combine(folder.FullName, "ranking.json");
+            var cache = new ContributorService(http);
+            check(cache.Restore(file).Length > 0, "first run has a bundled public ranking");
+            ContributorService.Save(file, first);
+            check(cache.Restore(file).SequenceEqual(first), "ranking and display names persist across launches");
+            File.WriteAllText(file, "broken");
+            check(cache.Restore(file).Length > 0, "corrupt local ranking falls back to bundled data");
+        }
+        finally { folder.Delete(true); }
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
         try { await service.Load(cancelled.Token); check(false, "cancelled"); }

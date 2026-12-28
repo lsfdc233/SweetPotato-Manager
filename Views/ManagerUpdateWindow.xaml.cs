@@ -161,7 +161,7 @@ public sealed partial class ManagerUpdateWindow : Window
         DisplayedTag = linked ? m.LatestTag : AppInfo.Version;
         var markdown = linked && !string.IsNullOrWhiteSpace(m.Body) ? m.Body :
             offer ? $"# {m.LatestTag}\n\n此版本未附带更新说明，请在发布页面查看详情。" : ManagerReleaseNotes.InstalledNotes();
-        ReleaseArticle.Render(Notes, ManagerReleaseNotes.WithTitle(DisplayedTag, markdown));
+        ReleaseArticle.Render(Notes, markdown, DisplayedTag);
         Article.ChangeView(null, 0, null, true);
     }
 

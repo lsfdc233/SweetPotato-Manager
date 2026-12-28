@@ -3,6 +3,11 @@
 > 当前版本文档。`≤ v0.0.7-00731` 的旧 Java 更新器日志见
 > [old-version/changelog.md](old-version/changelog.md)。
 
+## [v0.4.1-04150](releases/v0.4.1-04150.md)
+
+- 修复更新窗口显示 GitHub 粘贴图片的 HTML 源码、封面在前时版本标题重复的问题。
+- 贡献者排名支持本机缓存、内置快照和 GitHub 限流等待。
+
 ## [v0.4.1-04149](releases/v0.4.1-04149.md)
 
 - 关于页新增 GitHub 贡献者动态排名、增删行数和可拖动缩放的头像墙。

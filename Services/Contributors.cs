@@ -20,13 +20,62 @@ internal sealed class ContributorService(HttpClient client)
     private static readonly HttpClient Http = new() { MaxResponseContentBufferSize = 4 * 1024 * 1024 };
     public static ContributorService GitHub { get; } = new(Http);
     private readonly Dictionary<long, string> _names = new();
+    public DateTimeOffset RetryAfter { get; private set; }
+
+    // Cache public data only. A fresh installation can show the build snapshot even
+    // when the anonymous GitHub quota for the current network is exhausted.
+    public Contributor[] Restore(string path)
+    {
+        Contributor[] Read(Stream input)
+        {
+            var rows = JsonSerializer.Deserialize<Contributor[]>(input);
+            if (rows is not { Length: > 0 and <= 100 } || rows.Any(c => c == null || c.Id <= 0 ||
+                string.IsNullOrWhiteSpace(c.Name) || string.IsNullOrEmpty(c.Login) || !ValidLogin(c.Login)))
+                throw new InvalidDataException();
+            foreach (var c in rows) _names[c.Id] = c.Name;
+            return rows;
+        }
+        try
+        {
+            using var file = File.OpenRead(path);
+            if (file.Length <= 256 * 1024) return Read(file);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or JsonException) { }
+        using var resource = typeof(ContributorService).Assembly.GetManifestResourceStream("Contributors.json");
+        return resource == null ? [] : Read(resource);
+    }
+
+    public static void Save(string path, Contributor[] people)
+    {
+        if (people.Length == 0 || people[0].Added == null) return;
+        try
+        {
+            var json = JsonSerializer.SerializeToUtf8Bytes(people, new JsonSerializerOptions { IgnoreReadOnlyProperties = true });
+            AuthSkinService.WriteAtomic(path, json);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
 
     private async Task<HttpResponseMessage> Get(string url, CancellationToken token)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.UserAgent.ParseAdd("SPCM/" + AppInfo.Version);
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
-        return await client.SendAsync(request, token).ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        var now = DateTimeOffset.UtcNow;
+        if (RetryAfter > now)
+            throw new HttpRequestException("GitHub 请求受限", null, HttpStatusCode.TooManyRequests);
+        var result = await client.SendAsync(request, token);
+        if (result.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
+        {
+            var retry = result.Headers.RetryAfter;
+            var until = retry?.Date ?? now + (retry?.Delta ?? TimeSpan.FromMinutes(1));
+            if (retry == null && result.Headers.TryGetValues("X-RateLimit-Reset", out var reset) &&
+                long.TryParse(reset.FirstOrDefault(), out var seconds) && seconds is > 0 and < 253402300800)
+                until = DateTimeOffset.FromUnixTimeSeconds(seconds);
+            RetryAfter = until > now && until <= now.AddHours(2) ? until : now.AddMinutes(1);
+        }
+        return result;
     }
 
     public async Task<Contributor[]> Load(CancellationToken token)
@@ -78,6 +127,8 @@ internal sealed class ContributorService(HttpClient client)
         return rows.Select(c => c with { Name = _names.GetValueOrDefault(c.Id, c.Login) }).ToArray();
     }
 
+    private static bool ValidLogin(string login) => Regex.IsMatch(login, @"\A[a-zA-Z0-9-]{1,39}(\[bot\])?\z");
+
     internal static Contributor[] Parse(string json, bool statistics)
     {
         using var doc = JsonDocument.Parse(json);
@@ -86,7 +137,7 @@ internal sealed class ContributorService(HttpClient client)
         {
             var user = statistics ? row.GetProperty("author") : row;
             if (user.ValueKind != JsonValueKind.Object || !user.TryGetProperty("login", out var key) ||
-                key.GetString() is not { } login || !Regex.IsMatch(login, @"\A[a-zA-Z0-9-]{1,39}(\[bot\])?\z") ||
+                key.GetString() is not { } login || !ValidLogin(login) ||
                 !user.TryGetProperty("id", out var id) || !id.TryGetInt64(out var number) || number <= 0) continue;
             var count = row.GetProperty(statistics ? "total" : "contributions").GetInt32();
             long? added = null, removed = null;

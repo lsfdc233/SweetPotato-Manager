@@ -21,13 +21,13 @@ internal sealed class ReleaseArticle(ResourceDictionary styles)
     private int _remaining = 1600;
     private int _images = 8;
 
-    internal static void Render(StackPanel panel, string markdown)
+    internal static void Render(StackPanel panel, string markdown, string version)
     {
         panel.Children.Clear();
         try
         {
             var renderer = new ReleaseArticle(panel.Resources);
-            renderer.Blocks(panel, ManagerReleaseNotes.Parse(markdown));
+            renderer.Blocks(panel, ManagerReleaseNotes.Parse(markdown, version));
         }
         catch (Exception)
         {
@@ -120,15 +120,9 @@ internal sealed class ReleaseArticle(ResourceDictionary styles)
                     }
                     break;
                 case LeafBlock { Inline: { } inline }:
-                    if (inline.FirstChild is LinkInline { IsImage: true, NextSibling: null } image &&
-                        ManagerReleaseNotes.SafeUrl(image.Url) is { } uri && ManagerReleaseNotes.InlineImage(uri) && _images-- > 0)
+                    if (block is ParagraphBlock && inline.Any(i => i is LinkInline { IsImage: true }))
                     {
-                        var preview = new Image { Stretch = Stretch.Uniform, MaxHeight = 500 };
-                        var link = new HyperlinkButton { Content = preview, NavigateUri = uri, Padding = new Thickness(0),
-                            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
-                        preview.ImageFailed += (_, _) => link.Content = "在浏览器中查看图片";
-                        preview.Source = new BitmapImage { DecodePixelWidth = 1300, UriSource = uri };
-                        panel.Children.Add(link);
+                        PictureParagraph(panel, inline);
                         break;
                     }
                     var text = Text();
@@ -149,7 +143,36 @@ internal sealed class ReleaseArticle(ResourceDictionary styles)
         }
     }
 
-    private void Inlines(InlineCollection elements, ContainerInline container)
+    // GitHub can put adjacent pictures and their captions in one paragraph.
+    private void PictureParagraph(StackPanel panel, ContainerInline paragraph)
+    {
+        TextBlock? text = null;
+        foreach (var item in paragraph)
+        {
+            if (_remaining <= 0) break;
+            if (_images > 0 && item is LinkInline { IsImage: true } image &&
+                ManagerReleaseNotes.SafeUrl(image.Url) is { } uri && ManagerReleaseNotes.InlineImage(uri))
+            {
+                _images--;
+                _remaining--;
+                var preview = new Image { Stretch = Stretch.Uniform, MaxHeight = 500 };
+                var link = new HyperlinkButton { Content = preview, NavigateUri = uri, Padding = new Thickness(0),
+                    HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+                var alt = (image.FirstChild as LiteralInline)?.Content.ToString();
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(link, string.IsNullOrWhiteSpace(alt) ? "查看原图" : alt);
+                preview.ImageFailed += (_, _) => link.Content = "在浏览器中查看图片";
+                preview.Source = new BitmapImage { DecodePixelWidth = 1300, UriSource = uri };
+                panel.Children.Add(link);
+                text = null;
+                continue;
+            }
+            if (item is LineBreakInline && (text == null || item.NextSibling is LinkInline { IsImage: true })) continue;
+            if (text == null) panel.Children.Add(text = Text());
+            Inlines(text.Inlines, [item]);
+        }
+    }
+
+    private void Inlines(InlineCollection elements, IEnumerable<Markdig.Syntax.Inlines.Inline> container)
     {
         foreach (var item in container)
         {

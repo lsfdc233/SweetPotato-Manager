@@ -14,6 +14,7 @@ public sealed partial class AboutPage
 {
     private CancellationTokenSource? _refresh;
     private Contributor[] _ranking = [];
+    private static string RankingPath => Path.Combine(AppEnvironment.DataRoot, "Cache", "contributors.json");
     private readonly Storyboard _float = new();
     private double _zoom = 1, _x, _y;
 
@@ -36,10 +37,16 @@ public sealed partial class AboutPage
         RefreshContributors.IsEnabled = false;
         ContributorBusy.IsActive = true;
         ContributorStatus.Visibility = Visibility.Collapsed;
-        if (_ranking.Length > 0 && Wall.Children.Count == 0) BuildWall();
+        var service = ContributorService.GitHub;
         try
         {
-            var people = await ContributorService.GitHub.Load(request.Token);
+            if (_ranking.Length == 0)
+            {
+                _ranking = service.Restore(RankingPath);
+                ContributorList.ItemsSource = _ranking;
+            }
+            if (_ranking.Length > 0 && Wall.Children.Count == 0) BuildWall();
+            var people = await service.Load(request.Token);
             request.Token.ThrowIfCancellationRequested();
             if (people.Length == 0) throw new InvalidDataException();
             if (people[0].Added == null)
@@ -52,6 +59,7 @@ public sealed partial class AboutPage
                 }
             }
             if (_ranking.SequenceEqual(people)) return;
+            _ = Task.Run(() => ContributorService.Save(RankingPath, people));
             _ranking = people;
             ContributorList.ItemsSource = people;
             BuildWall();
@@ -61,7 +69,7 @@ public sealed partial class AboutPage
         {
             if (_refresh != request || !IsLoaded) return;
             var reason = ex is HttpRequestException { StatusCode: System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.TooManyRequests }
-                ? "GitHub 请求受限。" : "暂时无法获取 GitHub 贡献统计。";
+                ? $"GitHub 请求受限，请在 {service.RetryAfter.ToLocalTime():HH:mm:ss} 后刷新。" : "暂时无法获取 GitHub 贡献统计。";
             ShowStatus(reason + (_ranking.Length == 0 ? "请稍后刷新。" : "已保留上次排名。"));
         }
         finally

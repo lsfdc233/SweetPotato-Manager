@@ -1,18 +1,74 @@
+using System.Net;
+using System.Text.RegularExpressions;
 using Markdig;
+using Markdig.Helpers;
+using Markdig.Parsers;
 using Markdig.Syntax;
+using Markdig.Syntax.Inlines;
 
 namespace SweetPotatoManager.Services;
 
 internal static class ManagerReleaseNotes
 {
-    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
-        .DisableHtml().UseAlertBlocks().UsePipeTables().UseEmphasisExtras().UseAutoLinks().Build();
+    private static readonly MarkdownPipeline Pipeline = CreatePipeline();
 
-    internal static MarkdownDocument Parse(string markdown)
+    private static MarkdownPipeline CreatePipeline()
+    {
+        var builder = new MarkdownPipelineBuilder()
+            .DisableHtml().UseAlertBlocks().UsePipeTables().UseEmphasisExtras().UseAutoLinks();
+        builder.InlineParsers.Insert(0, new AttachmentParser());
+        return builder.Build();
+    }
+
+    // GitHub pastes screenshots as <img>. Parse only that tag, leaving code spans,
+    // fenced samples and all other HTML to the normal, HTML-disabled pipeline.
+    private sealed class AttachmentParser : InlineParser
+    {
+        private static readonly Regex Tag = new(
+            """\G<img(?:\s+(?<key>[\w:-]+)\s*=\s*(?:"(?<val>[^"<>]*)"|'(?<val>[^'<>]*)'))+\s*/?>""",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
+
+        public AttachmentParser() => OpeningCharacters = ['<'];
+
+        public override bool Match(InlineProcessor processor, ref StringSlice slice)
+        {
+            var tag = Tag.Match(slice.Text, slice.Start, Math.Min(4096, slice.Length));
+            if (!tag.Success) return false;
+            var keys = tag.Groups["key"].Captures;
+            var values = tag.Groups["val"].Captures;
+            string? src = null, alt = null;
+            for (int i = 0; i < keys.Count; i++)
+            {
+                if (keys[i].Value.Equals("src", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (src != null) return false;
+                    src = WebUtility.HtmlDecode(values[i].Value);
+                }
+                else if (keys[i].Value.Equals("alt", StringComparison.OrdinalIgnoreCase))
+                    alt = WebUtility.HtmlDecode(values[i].Value);
+            }
+            if (SafeUrl(src) is not { } uri || !InlineImage(uri)) return false;
+            var image = new LinkInline { IsImage = true, Url = uri.AbsoluteUri };
+            if (!string.IsNullOrWhiteSpace(alt)) image.AppendChild(new LiteralInline(alt));
+            processor.Inline = image;
+            slice.Start += tag.Length;
+            return true;
+        }
+    }
+
+    internal static MarkdownDocument Parse(string markdown, string? version = null)
     {
         const int limit = 96 * 1024;
         if (markdown.Length > limit) markdown = markdown[..limit] + "\n\n内容较长，请在发布页查看全文。";
-        return Markdown.Parse(markdown, Pipeline);
+        var document = Markdown.Parse(markdown.TrimStart('\uFEFF'), Pipeline);
+        if (!string.IsNullOrEmpty(version) && !document.OfType<HeadingBlock>().Any(h => h.Level == 1))
+        {
+            var title = Markdown.Parse("# " + version, Pipeline);
+            var heading = title[0];
+            title.RemoveAt(0);
+            document.Insert(0, heading);
+        }
+        return document;
     }
 
     internal static Uri? SafeUrl(string? url) =>
@@ -23,12 +79,6 @@ internal static class ManagerReleaseNotes
         ((uri.IsDefaultPort && uri.Host is "github.com" or "raw.githubusercontent.com" or "user-images.githubusercontent.com"
             or "user-attachments.githubusercontent.com" or "private-user-images.githubusercontent.com" or "camo.githubusercontent.com")
         || uri.Host == "git.lsfstudio.top" && uri.Port == 21619);
-
-    internal static string WithTitle(string version, string markdown)
-    {
-        var body = markdown.TrimStart('\uFEFF', '\r', '\n', ' ', '\t');
-        return body.StartsWith("# ", StringComparison.Ordinal) ? body : $"# {version}\n\n{body}";
-    }
 
     internal static string InstalledNotes()
     {
