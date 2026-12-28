@@ -45,11 +45,6 @@ internal sealed partial class PlayerProfileDialogs
 
     private async Task MicrosoftAsync()
     {
-        if (!MicrosoftAuthService.HasClientId)
-        {
-            await UiHelpers.ShowAsync(_root, "无法使用正版登录", "尚未配置 Microsoft OAuth 客户端 ID。请设置 MS_CLIENT_ID 环境变量后重新打开管理器。");
-            return;
-        }
         var choice = Dialog("Microsoft 登录", new TextBlock
         {
             Text = "在系统浏览器中登录 Microsoft 账户，或在另一台设备上输入设备代码完成授权。",

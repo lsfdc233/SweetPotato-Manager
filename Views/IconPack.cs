@@ -67,6 +67,8 @@ internal static class IconPack
         ["\uF108"] = "move-down",
         ["\uF10A"] = "book-marked",
         ["\uF10D"] = "list",
+        ["\uF10E"] = "arrow-up-narrow-wide",
+        ["\uF10F"] = "minus",
     };
 
     public static FontFamily Family => (FontFamily)Application.Current.Resources["ManagerIcons"];

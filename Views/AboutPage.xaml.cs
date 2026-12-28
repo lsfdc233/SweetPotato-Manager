@@ -14,7 +14,16 @@ public sealed partial class AboutPage : Page
     {
         InitializeComponent();
         _context = AppServices.RequireContext();
-        Loaded += (_, _) => RefreshPage();
+        Loaded += (_, _) =>
+        {
+            RefreshPage();
+            _ = LoadContributorsAsync();
+        };
+        Unloaded += (_, _) =>
+        {
+            _refresh?.Cancel();
+            StopWall();
+        };
     }
 
     private void RefreshPage()

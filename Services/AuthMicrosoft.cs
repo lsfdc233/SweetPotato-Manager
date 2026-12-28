@@ -19,19 +19,13 @@ public static class MicrosoftAuthService
     public const string MicrosoftPasswordUrl = "https://account.live.com/password/Change";
     private static readonly string[] OAuthScopes = ["XboxLive.signin", "offline_access"];
 
-    public static string ClientId => (Environment.GetEnvironmentVariable("MS_CLIENT_ID") ?? "").Trim();
-    public static bool HasClientId => ClientId.Length > 0;
+    // Public OAuth application identifier. Developers may override it without rebuilding.
+    internal const string DefaultClientId = "892d3cdc-c8c6-4840-8f3f-86a1eb9c866e";
+    internal static string ResolveClientId(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? DefaultClientId : value.Trim();
+    public static string ClientId => ResolveClientId(Environment.GetEnvironmentVariable("MS_CLIENT_ID"));
 
     private static string Authority => AuthEndpoints.MicrosoftLogin.TrimEnd('/') + "/";
-
-    private static string RequireClientId()
-    {
-        var clientId = ClientId;
-        if (clientId.Length == 0)
-            throw new AuthException("missing_client_id",
-                "未配置 Microsoft OAuth 客户端 ID。请设置环境变量 MS_CLIENT_ID（参考 PCL-CE）并重启管理器。");
-        return clientId;
-    }
 
     // ---------------- PKCE ----------------
 
@@ -76,7 +70,7 @@ public static class MicrosoftAuthService
         IProgress<string>? progress = null,
         CancellationToken ct = default)
     {
-        var clientId = RequireClientId();
+        var clientId = ClientId;
         progress?.Report("正在准备 Microsoft 登录…");
         using var receiver = new LoopbackAuthorizationCodeReceiver("登录完成。可以关闭此页面并返回 Sweet Potato 管理器。");
         var (verifier, challenge) = CreatePkce();
@@ -150,7 +144,7 @@ public static class MicrosoftAuthService
 
     public static async Task<MicrosoftDeviceCode> RequestDeviceCodeAsync(CancellationToken ct = default)
     {
-        var clientId = RequireClientId();
+        var clientId = ClientId;
         var form = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["client_id"] = clientId,
@@ -202,7 +196,7 @@ public static class MicrosoftAuthService
     public static async Task<OAuthToken> PollDeviceCodeAsync(MicrosoftDeviceCode code,
         IProgress<string>? progress = null, CancellationToken ct = default)
     {
-        var clientId = RequireClientId();
+        var clientId = ClientId;
         using var expiry = CancellationTokenSource.CreateLinkedTokenSource(ct);
         expiry.CancelAfter(TimeSpan.FromSeconds(Math.Max(30, code.ExpiresIn)));
         var delay = TimeSpan.FromSeconds(Math.Clamp(code.Interval, 1, 60));
@@ -265,7 +259,7 @@ public static class MicrosoftAuthService
     /// <summary>用 refresh_token 静默换取新的 OAuth 令牌；服务器未轮换刷新令牌时沿用旧值。</summary>
     public static async Task<OAuthToken> RefreshOAuthAsync(string refreshToken, CancellationToken ct = default)
     {
-        var clientId = RequireClientId();
+        var clientId = ClientId;
         if (string.IsNullOrWhiteSpace(refreshToken))
             throw new AuthException("invalid_grant", "没有保存 Microsoft 刷新令牌，请重新登录。");
         var form = new FormUrlEncodedContent(new Dictionary<string, string>
@@ -352,7 +346,7 @@ public static class MicrosoftAuthService
         var friendly = code switch
         {
             "invalid_grant" => "登录凭据无效或已过期，请重新登录。",
-            "invalid_client" => "Microsoft OAuth 客户端配置无效，请检查 MS_CLIENT_ID。",
+            "invalid_client" => "Microsoft 未识别此应用。若设置过 MS_CLIENT_ID，请检查该变量或移除后重启。",
             "access_denied" or "authorization_declined" => "用户拒绝了登录授权。",
             "expired_token" => "授权已过期，请重新开始登录。",
             "interaction_required" or "consent_required" or "login_required" => "需要重新登录 Microsoft 账户。",

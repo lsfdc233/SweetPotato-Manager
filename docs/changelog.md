@@ -3,6 +3,11 @@
 > 当前版本文档。`≤ v0.0.7-00731` 的旧 Java 更新器日志见
 > [old-version/changelog.md](old-version/changelog.md)。
 
+## [v0.4.1-04149](releases/v0.4.1-04149.md)
+
+- 关于页新增 GitHub 贡献者动态排名、增删行数和可拖动缩放的头像墙。
+- 正版登录内置默认 Microsoft 应用 ID，保留 `MS_CLIENT_ID` 环境变量覆盖。
+
 ## [v0.4.1-04128](releases/v0.4.1-04128.md)
 
 - 欢迎动画结束后直接打开管理器更新窗口，左右分栏对比版本并阅读 Markdown 发布说明。

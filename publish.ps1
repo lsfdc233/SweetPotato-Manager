@@ -13,7 +13,7 @@ dotnet build SweetPotatoClient-Manager.csproj -c Release -r win-x64 -o "$Target/
 if ($LASTEXITCODE) { throw 'Build failed' }
 Copy-Item legal (Join-Path $Target 'legal') -Recurse
 $paths = Get-ChildItem -LiteralPath $Target -Force -Recurse | ForEach-Object { [IO.Path]::GetRelativePath($Target, $_.FullName) }
-if ($paths -match '(^|[\\/])(Data|Config|signing|proxy|temp|错误报告|crash-reports|Other Projects)([\\/]|$)|\.(pfx|key|log|yaml|tmp)$|(^|[\\/])(home|account)\.json$') {
+if ($paths -match '(^|[\\/])(Data|Config|signing|proxy|temp|错误报告|crash-reports|output|Other Projects)([\\/]|$)|\.(pfx|key|log|yaml|tmp)$|(^|[\\/])(home|account)\.json$') {
     throw 'Local data found in staging directory'
 }
 foreach ($name in 'App.xbf','MainWindow.xbf','Views/LaunchPage.xbf','Views/CrashPage.xbf','Views/ManagerUpdateWindow.xbf','Markdig.dll','legal/Markdig.LICENSE.txt','SweetPotato Manager.exe','Recovery.exe') {
