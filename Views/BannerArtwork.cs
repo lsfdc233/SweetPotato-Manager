@@ -11,43 +11,65 @@ internal static class BannerArtwork
     private const int Limit = 25_000_000;
     internal static ImageBrush Brush => (ImageBrush)Application.Current.Resources["LandscapeBrush"];
 
-    // One shared brush for this session. Never wait for the network before showing a page.
-    internal static async Task RefreshAsync()
+    private static readonly HttpClient Http = new();
+    private static CancellationTokenSource? _active;
+
+    internal static async Task<bool> RefreshAsync(bool startup = false)
     {
+        _active?.Cancel();
+        using var request = _active = new CancellationTokenSource(TimeSpan.FromSeconds(75));
+        var ct = request.Token;
         var cache = Path.Combine(AppEnvironment.ProfileRoot, "Cache", "landscape.img");
         try
         {
-            if (File.Exists(cache) && new FileInfo(cache).Length is > 0 and <= Limit)
-                Brush.ImageSource = await DecodeAsync(await File.ReadAllBytesAsync(cache));
-        }
-        catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex.Message); }
+            if (startup)
+            {
+                try
+                {
+                    if (File.Exists(cache) && new FileInfo(cache).Length is > 0 and <= Limit)
+                    {
+                        var cached = await DecodeAsync(await File.ReadAllBytesAsync(cache, ct));
+                        ct.ThrowIfCancellationRequested();
+                        Brush.ImageSource = cached;
+                    }
+                }
+                catch (Exception ex) when (!ct.IsCancellationRequested) { System.Diagnostics.Debug.WriteLine(ex.Message); }
+            }
 
-        try
-        {
-            using var http = new HttpClient();
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(75));
-            var ct = timeout.Token;
-            using var response = await http.GetAsync("https://api.lsfstudio.top:65535/images/16-9",
-                HttpCompletionOption.ResponseHeadersRead, ct);
+            // A cache hit never suppresses the network request. A manual refresh supersedes startup.
+            using var message = new HttpRequestMessage(HttpMethod.Get, "https://api.lsfstudio.top:65535/images/16-9");
+            message.Headers.CacheControl = new() { NoCache = true };
+            using var response = await Http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, ct);
             response.EnsureSuccessStatusCode();
             if (response.Content.Headers.ContentType?.MediaType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) != true)
-                return;
+                return false;
             await response.Content.LoadIntoBufferAsync(Limit, ct);
             var data = await response.Content.ReadAsByteArrayAsync(ct);
-            Brush.ImageSource = await DecodeAsync(data);
-            Directory.CreateDirectory(Path.GetDirectoryName(cache)!);
+            var image = await DecodeAsync(data);
+            ct.ThrowIfCancellationRequested();
+            Brush.ImageSource = image;
+
             var temp = cache + "." + Guid.NewGuid().ToString("N");
             try
             {
-                await File.WriteAllBytesAsync(temp, data);
+                Directory.CreateDirectory(Path.GetDirectoryName(cache)!);
+                await File.WriteAllBytesAsync(temp, data, ct);
+                ct.ThrowIfCancellationRequested();
                 File.Move(temp, cache, true);
             }
-            finally { File.Delete(temp); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { System.Diagnostics.Debug.WriteLine(ex.Message); }
+            finally { try { File.Delete(temp); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
+            return true;
         }
-        catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex.Message); }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(ex.Message);
+            return false;
+        }
+        finally { if (_active == request) _active = null; }
     }
 
-    private static async Task<SoftwareBitmapSource> DecodeAsync(byte[] data)
+    internal static async Task<BitmapImage> DecodeAsync(byte[] data)
     {
         using var bytes = new MemoryStream(data);
         using var stream = bytes.AsRandomAccessStream();
@@ -70,8 +92,15 @@ internal static class BannerArtwork
         using var bitmap = await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8,
             BitmapAlphaMode.Premultiplied, transform, ExifOrientationMode.IgnoreExifOrientation,
             ColorManagementMode.ColorManageToSRgb);
-        var image = new SoftwareBitmapSource();
-        await image.SetBitmapAsync(bitmap);
+        // XAML can release and recreate its surface after navigation. Keep an encoded
+        // BitmapImage, never a SoftwareBitmapSource backed by a disposed SoftwareBitmap.
+        using var encoded = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+        var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, encoded);
+        encoder.SetSoftwareBitmap(bitmap);
+        await encoder.FlushAsync();
+        encoded.Seek(0);
+        var image = new BitmapImage();
+        await image.SetSourceAsync(encoded);
         return image;
     }
 }

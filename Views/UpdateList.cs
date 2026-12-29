@@ -18,6 +18,16 @@ public sealed class ShowWhen : IValueConverter
         throw new NotSupportedException();
 }
 
+// Reserve space before a local or remote JAR's metadata is available.
+public sealed class BadgeSlotHeight : IValueConverter
+{
+    public object Convert(object value, Type type, object parameter, string language) =>
+        value is string name && FilePreview.Extension(name) == ".jar" ? 28d : 0d;
+
+    public object ConvertBack(object value, Type type, object parameter, string language) =>
+        throw new NotSupportedException();
+}
+
 public sealed class UpdateTemplateSelector : DataTemplateSelector
 {
     public DataTemplate Header { get; set; } = null!;
@@ -285,6 +295,7 @@ public sealed partial class ClientPage
 
     private void RowSizeChanged(object sender, SizeChangedEventArgs e)
     {
+        if (e.NewSize.Width == e.PreviousSize.Width) return;
         var grid = (Grid)sender;
         var size = e.NewSize.Width;
         var compact = size < 570;

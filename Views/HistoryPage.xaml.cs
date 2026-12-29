@@ -103,7 +103,7 @@ public sealed partial class HistoryPage : Page
         {
             IProgress<Transfer> progress = new Progress<Transfer>(t =>
             {
-                if (cancel == _cancel) Activity.Report(t);
+                if (cancel == _cancel && IsLoaded) Activity.Report(t);
             });
             await work(progress.Report, cancel.Token);
         }
@@ -116,11 +116,12 @@ public sealed partial class HistoryPage : Page
         finally
         {
             _cancel = null;
-            _context.State.Busy = false;
             Activity.Finish();
             List.IsEnabled = Tools.IsHitTestVisible = Search.Enabled = ResetResults.IsEnabled = true;
             BackupButton.IsEnabled = RefreshButton.IsEnabled = FilterButton.IsEnabled = true;
             UpdateCollapse();
+            // Clearing Busy allows the host to evict an unloaded page from the navigation cache.
+            _context.State.Busy = false;
         }
     }
 

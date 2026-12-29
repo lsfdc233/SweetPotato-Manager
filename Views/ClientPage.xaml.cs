@@ -137,7 +137,7 @@ public sealed partial class ClientPage : Page
         Summary.Text = running.Count == 0 ? "" : $"本次执行 {running.Count} 项   ·   {UpdatePlan.Describe(running)}";
         var progress = new Progress<Transfer>(t =>
         {
-            if (_cancel != cancel || running.FirstOrDefault()?.Status == "已完成") return;
+            if (!IsLoaded || _cancel != cancel || running.FirstOrDefault()?.Status == "已完成") return;
             var matches = running.Where(x => t.File != "" && (t.Phase == "应用"
                 ? x.After == t.File || x.Before == t.File : x.Desired?.SourcePath == t.File)).ToList();
             ActiveTransfer.Content = matches.FirstOrDefault();
@@ -174,7 +174,6 @@ public sealed partial class ClientPage : Page
         finally
         {
             _cancel = null;
-            _context.State.Busy = false;
             ActiveTransfer.Content = null;
             Activity.Finish();
             ActiveTransfer.Visibility = TransferText.Visibility = Visibility.Collapsed;
@@ -187,6 +186,8 @@ public sealed partial class ClientPage : Page
             RulesMenu.IsEnabled = _plan?.Mode == PlanMode.Update;
             RepairMenu.IsEnabled = HistoryMenu.IsEnabled = _returnTo == null;
             Summarize();
+            // Clearing Busy allows the host to evict an unloaded page from the navigation cache.
+            _context.State.Busy = false;
         }
     }
 

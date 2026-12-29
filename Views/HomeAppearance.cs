@@ -60,7 +60,8 @@ public sealed partial class OverviewPage
         StatusLine.Margin = new Thickness(2, bar ? 2 : 12, 0, bar ? 0 : 12);
         Play.MinWidth = area >= 630 ? 124 : 98;
         Actions.Orientation = area < 300 ? Orientation.Vertical : Orientation.Horizontal;
-        Replay.Visibility = area < 285 ? Visibility.Collapsed : Visibility.Visible;
+        RefreshLabel.Visibility = area < 490 ? Visibility.Collapsed : Visibility.Visible;
+        Replay.Visibility = area < 350 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private static LinearGradientBrush Overlay(int shade)
@@ -200,6 +201,35 @@ public sealed partial class OverviewPage
     private CancellationTokenSource? _animation;
     private async void ReplayClicked(object sender, RoutedEventArgs e) => await ShowWelcomeAsync();
 
+    private async void RefreshBannerClicked(object sender, RoutedEventArgs e) => await RefreshBannerAsync();
+
+    private async Task RefreshBannerAsync()
+    {
+        if (RefreshRing.IsActive) return;
+        RefreshBanner.IsEnabled = false;
+        RefreshIcon.Visibility = Visibility.Collapsed;
+        RefreshRing.IsActive = true;
+        var custom = _home.Background;
+        try
+        {
+            if (!await BannerArtwork.RefreshAsync())
+            {
+                if (_loaded) Warn("横幅刷新失败，已保留原图。");
+                return;
+            }
+            if (_home.Background != custom) return;
+            // Preview the new banner without deleting the player's saved local background.
+            _backgroundPath = "";
+            Landscape.Fill = BannerArtwork.Brush;
+        }
+        finally
+        {
+            RefreshRing.IsActive = false;
+            RefreshIcon.Visibility = Visibility.Visible;
+            RefreshBanner.IsEnabled = true;
+        }
+    }
+
     internal bool ShowingWelcome => _welcome != null;
 
     internal async Task WelcomeTodayAsync()
@@ -231,7 +261,7 @@ public sealed partial class OverviewPage
         Scroller.ChangeView(null, 0, null, true);
         var cover = new Grid
         {
-            Background = Landscape.Fill,
+            Background = new ImageBrush { ImageSource = ((ImageBrush)Landscape.Fill).ImageSource, Stretch = Stretch.UniformToFill },
             RequestedTheme = ElementTheme.Dark
         };
         _welcome = cover;

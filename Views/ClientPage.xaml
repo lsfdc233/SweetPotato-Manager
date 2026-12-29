@@ -5,6 +5,7 @@
       xmlns:local="using:SweetPotatoManager.Views">
     <Page.Resources>
         <local:ShowWhen x:Key="ShowWhen"/>
+        <local:BadgeSlotHeight x:Key="BadgeSlotHeight"/>
         <Style x:Key="Hint" TargetType="TextBlock">
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/>
@@ -58,8 +59,12 @@
                 </Border>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
                     <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{Binding Title}"/>
-                    <ContentPresenter Content="{Binding Tag, ElementName=FileArt}" HorizontalAlignment="Left"/>
-                    <TextBlock Style="{StaticResource Hint}" Text="{Binding CompactVersion}" MaxLines="2"
+                    <Grid Height="{Binding Name, Converter={StaticResource BadgeSlotHeight}}">
+                        <Viewbox HorizontalAlignment="Left" VerticalAlignment="Center" MaxHeight="27" Stretch="Uniform">
+                            <ContentPresenter Content="{Binding Tag, ElementName=FileArt}"/>
+                        </Viewbox>
+                    </Grid>
+                    <TextBlock Style="{StaticResource Hint}" Text="{Binding CompactVersion}" MaxLines="1" TextWrapping="NoWrap"
                                TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{Binding CompactVersion}"/>
                 </StackPanel>
             </Grid>

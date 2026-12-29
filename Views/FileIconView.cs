@@ -25,6 +25,7 @@ public sealed class FileIconView : Grid
     };
     private readonly Image _image = new() { Stretch = Stretch.Uniform };
     private CancellationTokenSource? _load;
+    private UpdateItem? _currentItem;
 
     public FileIconView()
     {
@@ -32,22 +33,29 @@ public sealed class FileIconView : Grid
         Children.Add(_java);
         Children.Add(_image);
         Loaded += (_, _) => Refresh();
-        Unloaded += (_, _) => _load?.Cancel();
+        Unloaded += (_, _) => { _load?.Cancel(); _load = null; };
         DataContextChanged += (_, _) => { if (IsLoaded) Refresh(); };
     }
 
     private async void Refresh()
     {
-        _load?.Cancel();
-        Tag = null;
-        _image.Source = null;
         var item = DataContext as UpdateItem;
+        var sameItem = item != null && ReferenceEquals(item, _currentItem);
+        if (sameItem && (_load != null || _image.Source != null)) return;
+        _currentItem = item;
+        _load?.Cancel();
+        if (!sameItem)
+        {
+            Tag = item?.Info.Loader != null ? Badges(item.Info) : null;
+            _image.Source = null;
+        }
         var request = DataContext switch
         {
             GameContentFileRow row => new IconRequest(Path.GetFileName(row.Item.FolderPath) + "/" + row.Item.RawName, row.Item.FullPath),
             UpdateItem update => new IconRequest(update.Name, update.IconPath, update.Info.Icon, update.Info.Id ?? update.Desired?.Id),
             _ => new IconRequest("", null)
         };
+        if (Tag != null) request = request with { DeclaredMod = true };
         ShowType(request);
         if (!FilePreview.Supports(request.Name)) return;
         using var load = new CancellationTokenSource();
@@ -80,7 +88,7 @@ public sealed class FileIconView : Grid
                     Project = info.Id ?? request.Project };
                 ShowType(request);
                 item?.SetDeclaredMod(info.Loader != null);
-                if (info.Loader != null) Tag = Badges(info);
+                if (info.Loader != null && Tag == null) Tag = Badges(info);
             }
             if (request.Kind == null) return;
             var picture = await Decode(await FileIcons.LocalAsync(request, ct), ct);

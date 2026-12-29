@@ -83,7 +83,7 @@ public sealed partial class MainWindow : Window
             if (InstallLocked && args.SourcePageType != typeof(InstallPage)) args.Cancel = true;
         };
         ConfigureCaption();
-        _ = BannerArtwork.RefreshAsync();
+        _ = BannerArtwork.RefreshAsync(startup: true);
         InputFocus.Attach(RootGrid, ContentFrame);
 
         RootGrid.SizeChanged += (_, e) =>

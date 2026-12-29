@@ -1,0 +1,136 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using SweetPotatoManager.Services.Updates;
+using System.IO.Compression;
+using Microsoft.UI.Xaml.Media.Imaging;
+using SweetPotatoManager.Services;
+using SweetPotatoManager.Views;
+
+namespace SweetPotatoManager
+{
+    public sealed partial class MainWindow
+    {
+        static void Record(string result) => File.AppendAllText(Path.Combine(AppEnvironment.LocalAppData, "result.log"), result + "\n");
+        static async Task Until(Func<bool> ready)
+        {
+            for (int i = 0; i < 600; i++)
+            {
+                if (ready()) return;
+                await Task.Delay(50);
+            }
+            throw new TimeoutException("Page or image did not become ready");
+        }
+
+        private async void RunSmoke(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                await Until(() => ContentFrame.Content is OverviewPage { IsLoaded:true } && BannerArtwork.Brush.ImageSource is BitmapImage { UriSource:null });
+                Record("startup");
+                for (int i = 0; i < 3; i++)
+                {
+                    var page = (OverviewPage)ContentFrame.Content;
+                    await page.CheckWelcome();
+                    Record("welcome");
+                    Navigate("history");
+                    await Until(() => ContentFrame.Content is HistoryPage { IsLoaded:true });
+                    await Task.Delay(220);
+                    Navigate("home");
+                    await Until(() => page.IsLoaded && ReferenceEquals(ContentFrame.Content, page));
+                    await Task.Delay(350);
+                    Record("history");
+                    Navigate("client");
+                    await Until(() => ContentFrame.Content is ClientPage { IsLoaded:true } && !_context.State.Busy);
+                    var client = (ClientPage)ContentFrame.Content;
+                    Record(await client.CheckRows(i));
+                    var task = client.CheckTransfer();
+                    if (!_context.State.Busy) throw new Exception("Transfer not started");
+                    Navigate("home");
+                    await task;
+                    await Until(() => page.IsLoaded && ReferenceEquals(ContentFrame.Content, page) && !_context.State.Busy);
+                    await Task.Delay(350);
+                    Record("update");
+                }
+                Record("PASS");
+            }
+            catch (Exception ex) { Record(ex.ToString()); }
+            finally { Application.Current.Exit(); }
+        }
+    }
+}
+
+namespace SweetPotatoManager.Views
+{
+    public sealed partial class ClientPage
+    {
+        internal async Task<string> CheckRows(int pass)
+        {
+            var jar = Path.Combine(AppEnvironment.LocalAppData, $"fixture{pass}.jar");
+            using (var zip = ZipFile.Open(jar, ZipArchiveMode.Create))
+            {
+                using (var w = new StreamWriter(zip.CreateEntry("fabric.mod.json").Open()))
+                    w.Write("""{"id":"fixture","version":"1.2.3","icon":"logo.png","depends":{"minecraft":"1.21.x"}}""");
+                zip.CreateEntryFromFile(Path.Combine(AppContext.BaseDirectory, "Assets", "HomeLandscape.png"), "logo.png");
+            }
+            var old = Rows.ItemsSource;
+            try
+            {
+                Rows.ItemsSource = Enumerable.Range(0, 35).Select(i => new UpdateItem
+                {
+                    Kind = Change.Add, IconPath = jar, After = $"mods/test{i}.jar" + (i % 2 == 0 ? ".disabled" : "")
+                }).ToList();
+                Rows.UpdateLayout();
+                var first = (ListViewItem)Rows.ContainerFromIndex(0);
+                var next = (ListViewItem)Rows.ContainerFromIndex(1);
+                var icon = FindChild<FileIconView>(first)!;
+                var height = first.ActualHeight;
+                double Offset() => next.TransformToVisual(Rows).TransformPoint(default).Y;
+                var offset = Offset();
+                if (height <= 0 || icon.Tag != null) throw new Exception("Missing pre-load measurement");
+                for (int i = 0; i < 120 && (icon.Tag == null || !icon.Children.OfType<Image>().Any(x => x.Visibility == Visibility.Visible && x.Source != null)); i++)
+                    await Task.Delay(50);
+                await Task.Delay(150);
+                if (icon.Tag is not StackPanel { ActualHeight: > 0, Children.Count: 3 } badges ||
+                    !icon.Children.OfType<Image>().Any(x => x.Visibility == Visibility.Visible && x.Source != null))
+                    throw new Exception("Missing rendered badges or icon");
+                if (height != first.ActualHeight || offset != Offset())
+                    throw new Exception($"Layout moved: {height} -> {first.ActualHeight}, {offset} -> {Offset()}");
+                return $"rows: {badges.Children.Count} badges, height {height}, next offset {offset}, no shift";
+            }
+            finally { Rows.ItemsSource = old; }
+        }
+
+        internal Task CheckTransfer() => Run(async (report, ct) =>
+        {
+            for (int i = 1; i <= 10; i++)
+            {
+                await Task.Delay(55, ct);
+                report(new("下载", i, 10, "fixture.jar"));
+            }
+        });
+    }
+
+    public sealed partial class OverviewPage
+    {
+        internal async Task CheckWelcome()
+        {
+            var old = BannerArtwork.Brush.ImageSource;
+            await RefreshBannerAsync();
+            if (ShowingWelcome || old == BannerArtwork.Brush.ImageSource || !RefreshBanner.IsEnabled)
+                throw new Exception("Banner not refreshed independently");
+            await ShowWelcomeAsync();
+            await Task.Delay(350);
+            if (ShowingWelcome) throw new Exception("Welcome not dismissed");
+        }
+    }
+
+    internal sealed class SmokeImageHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage message, CancellationToken token)
+        {
+            var content = new ByteArrayContent(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Assets", "HomeLandscape.png")));
+            content.Headers.ContentType = new("image/png");
+            return Task.FromResult(new HttpResponseMessage { Content = content });
+        }
+    }
+}
