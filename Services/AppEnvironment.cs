@@ -30,7 +30,10 @@ public static class AppEnvironment
                  })
         {
             if (string.IsNullOrWhiteSpace(candidate)) continue;
-            var full = Path.GetFullPath(candidate);
+            if (!Path.IsPathFullyQualified(candidate)) continue;
+            string full;
+            try { full = Path.GetFullPath(candidate); }
+            catch (Exception ex) when (ex is IOException or ArgumentException or NotSupportedException) { continue; }
             if (!Directory.Exists(full)) continue;
             if (IsClientCandidate(full)) return full;
         }

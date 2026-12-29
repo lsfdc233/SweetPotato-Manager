@@ -79,7 +79,7 @@ SweetPotatoClient 的 Windows 原生 Manager，WinUI 3 / C#/.NET。
 
 ## 首次启动
 
-首次启动只设置客户端目录和 Git 仓库。游戏设置页每次打开都会检查已配置的路径。缺少路径、版本 JSON 无效、客户端 JAR 不可读或安装尚未完成时显示安装页。首次安装选一个空的父目录即可。
+首次启动不弹出配置向导。缺少路径、版本 JSON 无效、客户端 JAR 不可读或安装尚未完成时，管理器停留在安装页。输入或浏览选择 `SweetPotatoClient` 目录或其上级目录，再点击「导入已有整合包」。新安装可选择空的父目录，未完成的安装可以继续。确认重装后，原目录会在新快照准备完成时改名为同级的 `SweetPotatoClient.backup-…`，请从中手动迁回存档。导入或安装通过检查后，管理器自动进入首页并恢复导航。
 
 安装版、便携版和裸构建共用 `%LOCALAPPDATA%\SweetPotatoClient-Manager\Data`。旧便携版用户可在首次启动时选择自己的 `Data/Config` 导入。配置为其中的 `Config/config.yaml`。只从自己的旧目录导入配置，转发时请使用原始发行包。
 

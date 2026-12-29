@@ -22,11 +22,7 @@
 
             <Border CornerRadius="16" Background="#193F71" RequestedTheme="Dark">
                 <Grid>
-                    <Rectangle IsHitTestVisible="False">
-                        <Rectangle.Fill>
-                            <ImageBrush ImageSource="ms-appx:///Assets/HomeLandscape.png" Stretch="UniformToFill"/>
-                        </Rectangle.Fill>
-                    </Rectangle>
+                    <Rectangle IsHitTestVisible="False" Fill="{StaticResource LandscapeBrush}"/>
                     <Rectangle IsHitTestVisible="False" Fill="#B0061836"/>
                     <StackPanel Padding="24,20" Spacing="6">
                         <StackPanel Orientation="Horizontal" Spacing="10">

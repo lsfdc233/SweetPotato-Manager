@@ -25,7 +25,7 @@ public static class MinecraftLauncher
         if (string.IsNullOrWhiteSpace(folder) || !Path.IsPathFullyQualified(folder)) return false;
         try
         {
-            if (InstallState.IsPending(folder)) return false;
+            if (InstallState.IsPending(folder) || File.Exists(Path.Combine(folder, ".sweetpotato", "runtime-pending"))) return false;
             using var jar = File.OpenRead(Path.Combine(folder, "SweetPotatoClient.jar"));
             using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "SweetPotatoClient.json")));
             return jar.Length > 0 && json.RootElement.ValueKind == JsonValueKind.Object &&

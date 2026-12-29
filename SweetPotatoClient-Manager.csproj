@@ -22,9 +22,9 @@
     <AssemblyName>SweetPotato Manager</AssemblyName>
     <Version>0.4.1</Version>
     <ContributorDir>$(MSBuildProjectDirectory)\obj\$(Configuration)\contributors</ContributorDir>
-    <FileVersion>0.4.1.4165</FileVersion>
+    <FileVersion>0.4.1.4170</FileVersion>
     <AssemblyVersion>0.4.1.0</AssemblyVersion>
-    <InformationalVersion>v0.4.1-04165</InformationalVersion>
+    <InformationalVersion>v0.4.1-04170</InformationalVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK.Base" Version="1.8.251216001" />

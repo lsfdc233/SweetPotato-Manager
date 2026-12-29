@@ -38,9 +38,7 @@
                 </Button>
             </Grid>
             <Grid x:Name="Hero" Background="#193F71" CornerRadius="16" RequestedTheme="Dark">
-                <Rectangle IsHitTestVisible="False">
-                    <Rectangle.Fill><ImageBrush x:Name="Landscape" Stretch="UniformToFill"/></Rectangle.Fill>
-                </Rectangle>
+                <Rectangle x:Name="Landscape" IsHitTestVisible="False" Fill="{StaticResource LandscapeBrush}"/>
                 <Rectangle x:Name="Shade" IsHitTestVisible="False"/>
                 <Grid x:Name="HeroBody" Padding="24,20" RowSpacing="0" ColumnSpacing="12">
                     <Grid.RowDefinitions>

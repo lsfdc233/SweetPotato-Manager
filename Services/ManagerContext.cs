@@ -169,7 +169,7 @@ public sealed partial class ManagerContext
 
     internal Func<Task<bool>>? BeforeClientChange { get; set; }
 
-    public async Task<bool> InstallAsync(string target)
+    public async Task<bool> InstallAsync(string target, bool reinstall = false)
     {
         if (SessionActive || State.Busy || BeforeClientChange != null && !await BeforeClientChange()) return false;
         State.Busy = true;
@@ -179,7 +179,7 @@ public sealed partial class ManagerContext
         var ok = false;
         try
         {
-            ok = await _clientService.InstallAsync(target, AddLog, Progress);
+            ok = await _clientService.InstallAsync(target, AddLog, Progress, reinstall: reinstall);
             if (ok)
             {
                 State.ClientPath = target;

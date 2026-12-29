@@ -14,8 +14,11 @@ internal sealed class GitInstall
     private readonly UpdateStore _stage;
     private readonly string _target;
 
-    internal GitInstall(InstallTracker tracker, Action<string> log)
+    private readonly bool _reinstall;
+
+    internal GitInstall(InstallTracker tracker, Action<string> log, bool reinstall = false)
     {
+        _reinstall = reinstall;
         _tracker = tracker;
         _log = log;
         _url = AppInfo.ActiveClientRepository.TrimEnd('/');
@@ -160,6 +163,20 @@ internal sealed class GitInstall
         if (Directory.Exists(_target))
         {
             if (new DirectoryInfo(_target).LinkTarget != null) throw new IOException("不能安装到链接目录。");
+            if (_reinstall)
+            {
+                if (!InstallPaths.CanBackUp(_target)) throw new IOException("原整合包目录已变化，取消重装。");
+                var backup = _target + ".backup-" + _tracker.State.JobId.ToString("N");
+                Directory.Move(_target, backup);
+                try { Directory.Move(_stage.Root, _target); }
+                catch
+                {
+                    if (!Directory.Exists(_target)) Directory.Move(backup, _target);
+                    throw;
+                }
+                _log("已保留原整合包和存档：" + backup);
+                return;
+            }
             // 只移除空目录；若准备期间有人写入文件，非递归删除会直接失败。
             Directory.Delete(_target, recursive: false);
         }

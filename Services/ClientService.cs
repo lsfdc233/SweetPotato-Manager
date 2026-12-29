@@ -39,11 +39,25 @@ public sealed class ClientService
         }
     }
 
+    internal static SweetPotatoManifest? PendingRuntime(string target)
+    {
+        var marker = Path.Combine(target, ".sweetpotato", "runtime-pending");
+        if (!File.Exists(marker)) return null;
+        var manifest = new ManifestStore(target).Load();
+        try
+        {
+            return manifest != null && Updates.UpdateStore.IsOid(manifest.Commit) &&
+                File.ReadAllText(marker) == manifest.Commit && AppEnvironment.ReadVersion(target) == manifest.Commit
+                ? manifest : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
     public async Task<bool> InstallAsync(
         string target,
         Action<string> log,
         Action<int, string> progress,
-        CancellationToken ct = default)
+        CancellationToken ct = default, bool reinstall = false)
     {
         InstallTracker? tracker = null;
         try
@@ -52,10 +66,8 @@ public sealed class ClientService
             if (new DirectoryInfo(target).LinkTarget != null) throw new IOException("不能安装到链接目录。");
             var store = new ManifestStore(target);
             var marker = new Updates.UpdateStore(target).Resolve(".sweetpotato/runtime-pending", true);
-            var manifest = store.Load();
-            if (manifest != null && Updates.UpdateStore.IsOid(manifest.Commit) &&
-                File.Exists(marker) && File.ReadAllText(marker) == manifest.Commit &&
-                File.Exists(Path.Combine(target, "version.txt")) && AppEnvironment.ReadVersion(target) == manifest.Commit)
+            var manifest = reinstall ? null : PendingRuntime(target);
+            if (manifest != null)
             {
                 tracker = new InstallTracker(target, progress);
                 Volatile.Write(ref _active, tracker);
@@ -64,14 +76,15 @@ public sealed class ClientService
             }
             else
             {
-                if (Directory.Exists(target) && Directory.EnumerateFileSystemEntries(target).Any())
+                if (Directory.Exists(target) && Directory.EnumerateFileSystemEntries(target).Any() &&
+                    !(reinstall && InstallPaths.CanBackUp(target)))
                 {
                     log("目标目录不是空目录：" + target);
                     return false;
                 }
                 tracker = new InstallTracker(target, progress);
                 Volatile.Write(ref _active, tracker);
-                await Task.Run(() => new GitInstall(tracker, log).RunAsync(ct), ct);
+                await Task.Run(() => new GitInstall(tracker, log, reinstall).RunAsync(ct), ct);
                 manifest = store.Load() ?? throw new IOException("Git 快照清单未保存。");
                 if (manifest.Commit != tracker.State.Commit) throw new IOException("Git 快照版本不一致。");
             }
@@ -83,9 +96,8 @@ public sealed class ClientService
                 (percent, step) => tracker.Report(60 + percent * 39 / 100, step), ct, tracker);
             tracker.Report(99, "保存客户端路径");
             AppEnvironment.SaveClientPath(target);
+            File.Delete(marker);
             tracker.Save(completed: true);
-            try { File.Delete(marker); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log("未能清理安装标记。"); }
             progress(100, "安装完成");
             log($"客户端安装完成：{target} @ {manifest.Commit}，{manifest.Files.Count} 个文件");
             return true;
@@ -107,7 +119,7 @@ public sealed class ClientService
 
     public bool Select(string clientPath, Action<string> log)
     {
-        if (!AppEnvironment.IsClientCandidate(clientPath))
+        if (!MinecraftLauncher.ReadableClient(clientPath))
         {
             log("该目录不是有效的 SweetPotatoClient 客户端。");
             return false;

@@ -23,6 +23,7 @@
             <Style TargetType="ContentDialog" BasedOn="{StaticResource DefaultContentDialogStyle}">
                 <Setter Property="Background" Value="{ThemeResource AcrylicInAppFillColorDefaultBrush}"/>
             </Style>
+            <ImageBrush x:Key="LandscapeBrush" ImageSource="ms-appx:///Assets/HomeLandscape.png" Stretch="UniformToFill"/>
             <FontFamily x:Key="ManagerIcons">ms-appx:///Assets/IconPacks/Default.ttf#SPCM Default</FontFamily>
             <Style x:Key="ListPageTitle" TargetType="TextBlock">
                 <Setter Property="FontSize" Value="25"/>

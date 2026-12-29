@@ -153,7 +153,7 @@ public sealed partial class MainWindow
         {
             _queries[ContentFrame.Content.GetType()] = _scope.Text;
             if (WindowSearch.Text != _scope.Text) WindowSearch.Text = _scope.Text;
-            WindowSearch.IsEnabled = _scope.Enabled;
+            WindowSearch.IsEnabled = !InstallLocked && _scope.Enabled;
             UpdateSearchHint();
         }
         finally { _syncSearch = false; }

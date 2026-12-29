@@ -9,6 +9,7 @@ public sealed partial class InstallPage : Page
     private readonly ManagerContext _context;
     private InstallState? _saved;
     private bool _wasBusy;
+    private MainWindow Window => (MainWindow)AppServices.MainWindow!;
 
     public InstallPage()
     {
@@ -16,8 +17,14 @@ public sealed partial class InstallPage : Page
         _context = AppServices.RequireContext();
         Loaded += (_, _) =>
         {
+            var locked = Window.InstallLocked;
+            MissingPack.IsOpen = locked;
+            BackButton.Visibility = UpdatesButton.Visibility = locked ? Visibility.Collapsed : Visibility.Visible;
+            InstallScroll.VerticalScrollMode = locked ? ScrollMode.Auto : ScrollMode.Disabled;
+            InstallScroll.VerticalScrollBarVisibility = locked ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
             _saved = ClientService.ActiveInstall ?? InstallState.Load();
-            PathBox.Text = _saved is { CompletedAt: null } ? _saved.Target : _context.State.ClientPath;
+            PathBox.Text = _saved is { CompletedAt: null } ? _saved.Target :
+                File.Exists(ConfigStore.ConfigFile) ? ConfigStore.Current.ClientPath : "";
             _context.StateChanged += RefreshProgress;
             RefreshProgress();
             RefreshCurrent();
@@ -25,17 +32,18 @@ public sealed partial class InstallPage : Page
         Unloaded += (_, _) => _context.StateChanged -= RefreshProgress;
     }
 
-    private string? ChosenTarget()
+    private string? ChosenTarget() => InstallPaths.Resolve(PathBox.Text, importing: false);
+
+    private async void MigrateClicked(object sender, RoutedEventArgs e)
     {
-        var path = PathBox.Text.Trim();
-        if (string.IsNullOrEmpty(path)) return null;
+        MigrationButton.IsEnabled = false;
         try
         {
-            var chosen = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
-            return Path.GetFileName(chosen).Equals("SweetPotatoClient", StringComparison.OrdinalIgnoreCase)
-                ? chosen : Path.Combine(chosen, "SweetPotatoClient");
+            await Window.MigrateFromInstallAsync();
+            if (IsLoaded && File.Exists(ConfigStore.ConfigFile)) PathBox.Text = ConfigStore.Current.ClientPath;
         }
-        catch (Exception e) when (e is ArgumentException or IOException or NotSupportedException) { return null; }
+        catch (Exception ex) { await UiHelpers.ShowAsync(XamlRoot, "迁移失败", ex.Message); }
+        finally { if (IsLoaded) RefreshProgress(); }
     }
 
     private void PathChanged(object sender, TextChangedEventArgs e)
@@ -57,9 +65,13 @@ public sealed partial class InstallPage : Page
         var target = ChosenTarget();
         var pending = _saved is { CompletedAt: null } && target != null && _saved.Matches(target);
         var job = live ?? (pending ? _saved : null);
-        PathBox.IsEnabled = BrowseButton.IsEnabled = SelectButton.IsEnabled = !state.Busy;
+        PathBox.IsEnabled = BrowseButton.IsEnabled = MigrationButton.IsEnabled = !state.Busy;
+        MigrationButton.Visibility = Window.InstallLocked && !File.Exists(ConfigStore.ConfigFile)
+            ? Visibility.Visible : Visibility.Collapsed;
+        SelectButton.IsEnabled = !state.Busy && target != null;
         InstallButton.IsEnabled = !state.Busy && target != null;
-        InstallButtonLabel.Text = live != null ? "安装中" : pending ? "继续安装" : "开始安装";
+        InstallButtonLabel.Text = live != null ? "安装中" : pending ? "继续安装" :
+            target != null && AppEnvironment.IsClientCandidate(target) ? "重新安装" : "开始安装";
         InstallProgress.Visibility = job == null ? Visibility.Collapsed : Visibility.Visible;
         LogText.Text = state.Logs.Count == 0 ? "等待操作..." : string.Join(Environment.NewLine, state.Logs.TakeLast(40));
         if (job == null) return;
@@ -101,12 +113,15 @@ public sealed partial class InstallPage : Page
         if (_saved is { CompletedAt: null } && !_saved.Matches(target) &&
             !await UiHelpers.ConfirmAsync(XamlRoot, "在新位置安装？",
                 "此操作会替换上一次续装记录，原目录的文件会保留。\n" + _saved.Target, "开始新安装")) return;
+        var reinstall = AppEnvironment.IsClientCandidate(target) && ClientService.PendingRuntime(target) == null;
+        if (reinstall && !await UiHelpers.ConfirmAsync(XamlRoot, "重新安装整合包？",
+            "下载完成后，原目录会改名为同级备份目录。存档和自定义文件保留在备份中，需要手动迁回。\n" + target, "重新安装")) return;
         InstallButton.IsEnabled = false;
         try
         {
-            var ok = await _context.InstallAsync(target);
+            var ok = await _context.InstallAsync(target, reinstall);
             if (!IsLoaded) return;
-            if (ok) AppServices.Navigate("home");
+            if (ok) await CompleteAsync();
             else await UiHelpers.ShowAsync(XamlRoot, "安装未完成", string.Join(Environment.NewLine, _context.State.Logs.TakeLast(30)));
         }
         finally
@@ -117,15 +132,24 @@ public sealed partial class InstallPage : Page
 
     private async void SelectClicked(object sender, RoutedEventArgs e)
     {
-        var folder = await UiHelpers.PickFolderAsync();
-        if (string.IsNullOrWhiteSpace(folder)) return;
-        if (await _context.SelectAsync(folder))
+        if (_context.State.Busy || InstallPaths.Resolve(PathBox.Text, importing: true) is not { } target) return;
+        try
         {
-            AppServices.Navigate("home");
+            if (await _context.SelectAsync(target)) await CompleteAsync();
+            else await UiHelpers.ShowAsync(XamlRoot, "未能导入整合包",
+                "请确认 SweetPotatoClient.json 和 SweetPotatoClient.jar 完整可读。未完成安装的目录请继续安装。");
         }
-        else
+        catch (Exception ex) { await UiHelpers.ShowAsync(XamlRoot, "导入失败", ex.Message); }
+    }
+
+    private async Task CompleteAsync()
+    {
+        if (!_context.State.Client.Exists || !MinecraftLauncher.ReadableClient(_context.State.ClientPath))
         {
-            await UiHelpers.ShowAsync(XamlRoot, "不是有效客户端", "请检查目录中的 SweetPotatoClient.json 或 SweetPotatoClient.jar。");
+            await UiHelpers.ShowAsync(XamlRoot, "整合包仍不可用", _context.State.Client.Error ?? "请重新检查安装路径。");
+            return;
         }
+        if (Window.InstallLocked) await _context.LoadAvatarAsync();
+        await Window.EnterClientAsync();
     }
 }

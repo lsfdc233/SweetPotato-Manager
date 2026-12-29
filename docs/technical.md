@@ -115,11 +115,8 @@ AppNotificationManager.Default.Register();
    - 保存客户端路径
    - 加载头像
    - 刷新客户端快照
-3. `ConfigStore.IsNewConfig` 为 true → 首次启动设置。
-4. 客户端存在但 `version.txt` 不是 40 位 SHA → 恢复确认。
-5. 没有客户端 → `InstallPage`。
-6. 有客户端 → **首页**。
-7. 已有配置、玩家名为空 → 提示设置玩家名。
+3. 路径不可读或安装未完成时进入 `InstallPage`，禁用全局搜索和页面导航。没有配置时先显示安装页，避免创建默认配置占用旧版迁移目标。
+4. 检查通过时进入首页。导入及安装成功后执行相同检查。
 
 ### 3.3 客户端定位
 
@@ -128,8 +125,6 @@ AppNotificationManager.Default.Register();
 ```text
 --client=<path>
 Config/config.yaml 的 clientPath
-Environment.CurrentDirectory
-AppContext.BaseDirectory（exe 所在目录）
 ```
 
 只接受带有客户端标识文件的目录：
@@ -214,16 +209,11 @@ proxyPreferEmbedded: false
 
 ### 4.2 配置路径
 
-首次启动可导入旧配置。安装版以本地应用数据目录中的 SweetPotatoClient-Manager/Data 为根，便携版以根目录的 Data 为根。用户配置位于 Config 子目录。
+安装版与便携版共用 `%LOCALAPPDATA%\SweetPotatoClient-Manager\Data\Config`。未创建配置时可在安装页手动选择「导入旧版管理器配置」。
 
-### 4.3 首次启动设置
+### 4.3 安装与导入
 
-配置文件不存在时 `IsNewConfig = true`：
-
-- 弹窗要求玩家名（必填）和客户端目录（可浏览）。
-- 保存时如目录存在，先做旧 `.git` 迁移。
-- 写入 `playerName`、`clientPath`，清除首次启动标记。
-- 后续正常进入主界面。
+路径框支持整合包目录及其上级目录。导入前检查版本 JSON、JAR 和安装进度，未通过时不写入所选目录。重装需要确认，下载至同级暂存目录后才切换目录，原目录保留为同级备份。
 
 ## 5. 旧 Git 客户端迁移
 

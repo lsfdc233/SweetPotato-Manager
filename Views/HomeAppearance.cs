@@ -92,28 +92,26 @@ public sealed partial class OverviewPage
 
     private string? _backgroundPath;
 
-    // Decode before switching the brush. A cold file URI can otherwise leave the first frame blank.
     private async Task LoadLandscape(string requested)
     {
         _backgroundPath = requested;
-        foreach (var file in new[] { requested, Asset("HomeLandscape") }.Distinct())
+        var brush = BannerArtwork.Brush;
+        if (!string.IsNullOrWhiteSpace(requested))
         {
-            if (string.IsNullOrWhiteSpace(file)) continue;
             try
             {
-                var image = await BackgroundImage(file);
-                if (_backgroundPath != requested) return;
-                Landscape.ImageSource = image;
-                if (_welcome?.Background is ImageBrush backdrop) backdrop.ImageSource = image;
-                return;
+                brush = new ImageBrush { ImageSource = await BackgroundImage(requested), Stretch = Stretch.UniformToFill };
             }
             catch (Exception ex)
             {
                 if (_backgroundPath != requested) return;
                 _context.AddLog("加载首页背景失败：" + ex.Message);
-                if (file == requested) Warn("自定义背景不可用，已回退到默认背景。");
+                Warn("自定义背景不可用，已回退到默认背景。");
             }
         }
+        if (_backgroundPath != requested) return;
+        Landscape.Fill = brush;
+        if (_welcome != null) _welcome.Background = brush;
     }
 
     private void ApplyStyle()
@@ -143,12 +141,12 @@ public sealed partial class OverviewPage
         choices.SelectedIndex = selection.Style;
         panel.Children.Add(choices);
         var hint = Wrapped("");
-        var previewBrush = new ImageBrush { ImageSource = Landscape.ImageSource, Stretch = Stretch.UniformToFill };
+        var previewBrush = new ImageBrush { ImageSource = ((ImageBrush)Landscape.Fill).ImageSource, Stretch = Stretch.UniformToFill };
         preview.Background = previewBrush;
         var reset = Btn("恢复默认背景", () => selection.Background = "", subtle: true);
         reset.Click += (_, _) =>
         {
-            previewBrush.ImageSource = new BitmapImage(new Uri(Asset("HomeLandscape")));
+            previewBrush.ImageSource = BannerArtwork.Brush.ImageSource;
             Preview();
         };
         var choose = Btn("选择背景图", Pick, "\uE91B");
@@ -233,7 +231,7 @@ public sealed partial class OverviewPage
         Scroller.ChangeView(null, 0, null, true);
         var cover = new Grid
         {
-            Background = new ImageBrush { ImageSource = Landscape.ImageSource, Stretch = Stretch.UniformToFill },
+            Background = Landscape.Fill,
             RequestedTheme = ElementTheme.Dark
         };
         _welcome = cover;

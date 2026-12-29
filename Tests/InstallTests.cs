@@ -64,8 +64,13 @@ internal static class InstallTests
             File.WriteAllBytes(Path.Combine(target, "SweetPotatoClient.jar"), [1]);
             check(!MinecraftLauncher.ReadableClient(target), "returning to settings during runtime setup shows installer");
             resumed.Save(completed: true);
+            check(!MinecraftLauncher.ReadableClient(target) && !new ClientService().Select(target, _ => { }),
+                "an incomplete runtime checkpoint cannot be imported even if install history is complete");
             File.Delete(Path.Combine(target, ".sweetpotato", "runtime-pending"));
             check(MinecraftLauncher.ReadableClient(target), "complete readable client opens settings");
+            check(InstallPaths.Resolve(root, true) == target && InstallPaths.Resolve(target, false) == target &&
+                InstallPaths.Resolve($" \"{target}\" ", true) == target && InstallPaths.Resolve("relative", false) == null,
+                "typed, quoted and parent paths select the same client without accepting relative paths");
             File.WriteAllText(version, "{");
             check(!MinecraftLauncher.ReadableClient(target), "broken client returns to installer");
             check(InstallState.Load() is { Progress: 100, CompletedAt: not null } && !InstallState.IsPending(target),
@@ -73,6 +78,16 @@ internal static class InstallTests
             File.WriteAllText(InstallState.FileName, "{");
             check(InstallState.Load() == null, "malformed install history does not block opening the installer");
 
+            check(!new ClientService().Select(target, _ => { }), "broken client cannot replace configured path");
+            var reinstall = new InstallTracker(target, (_, _) => { });
+            var swap = new GitInstall(reinstall, _ => { }, reinstall: true);
+            swap.WriteFile(first, data);
+            File.WriteAllText(keep, "world");
+            swap.Publish(commit);
+            var old = target + ".backup-" + reinstall.State.JobId.ToString("N");
+            check(File.ReadAllText(Path.Combine(old, "personal.txt")) == "world" &&
+                File.Exists(Path.Combine(target, first.Path)) && !File.Exists(keep),
+                "confirmed reinstall keeps original data in a sibling backup");
             byte[] body = Enumerable.Range(0, 79).Select(i => (byte)i).ToArray();
             var packed = body.Concat(SHA1.HashData(body)).ToArray();
             foreach (int chunk in new[] { 1, 7, 19, 20, 21, 45, 4096 })
