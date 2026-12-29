@@ -1,44 +1,49 @@
-Acknowledgements | 特别鸣谢
+# Acknowledgements | 特别鸣谢
 
 感谢所有为 SweetPotato-Manager 的开发、维护与持续改进作出贡献的个人及开源社区。
 
 We sincerely thank everyone who has contributed to the development, maintenance, and continuous improvement of SweetPotato-Manager.
 
-Project Founder | 项目发起人
+## Project Founder | 项目发起人
 
-<a href="https://github.com/lsfdc233">
-  <img src="https://github.com/lsfdc233.png" width="80" alt="LiSFeDCo_" />
-</a>"LiSFeDCo_" (https://github.com/lsfdc233)
+[![LiSFeDCo_](https://github.com/lsfdc233.png?size=80)](https://github.com/lsfdc233)
+
+**[LiSFeDCo\_](https://github.com/lsfdc233)**
 
 Project Founder & Maintainer | 项目发起人及维护者
 
-Contributors | 项目贡献者
+## Contributors | 项目贡献者
 
-<a href="https://github.com/lsfdc233/SweetPotatoClient-Manager/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=lsfdc233/SweetPotatoClient-Manager" alt="Contributors" />
-</a>感谢所有参与代码开发、功能实现、问题修复、代码审查、软件测试、文档编写及项目维护的贡献者。
+[![Contributors](https://contrib.rocks/image?repo=lsfdc233/SweetPotato-Manager)](https://github.com/lsfdc233/SweetPotato-Manager/graphs/contributors)
+
+感谢所有参与代码开发、功能实现、问题修复、代码审查、软件测试、文档编写及项目维护的贡献者。
 
 Thanks to all contributors involved in software development, feature implementation, bug fixes, code reviews, testing, documentation, and project maintenance.
 
-"View all contributors | 查看全部贡献者" (https://github.com/lsfdc233/SweetPotatoClient-Manager/graphs/contributors)
+[View all contributors | 查看全部贡献者](https://github.com/lsfdc233/SweetPotato-Manager/graphs/contributors)
 
-Open Source Acknowledgements | 开源项目鸣谢
+## Open Source Acknowledgements | 开源项目鸣谢
 
 SweetPotato-Manager 的开发得益于以下开源项目提供的技术参考、实现思路及设计灵感。
 
 SweetPotato-Manager benefits from the technical references, implementation approaches, and design inspiration provided by the following open-source projects.
 
-Project| License
-Starward| MIT
-PCL-CE| Apache-2.0
-Tailscale| BSD-3-Clause
-SukiSU| GNU GPL
+| Project | License |
+| --- | --- |
+| Starward | MIT |
+| [PCL-CE](https://github.com/PCL-Community/PCL-CE) | Apache-2.0 |
+| [Tailscale](https://github.com/tailscale/tailscale) | BSD-3-Clause |
+| SukiSU | GNU GPL |
+
+特别感谢龙腾猫跃及 PCL-CE 社区。资源索引和安装步骤参考了 PCL-CE 的少量实现。
+
+Special thanks to the creator of PCL and the PCL-CE community for their resource indexing and installation implementations, which served as references for this project.
 
 特别感谢 SukiSU 为本项目贡献者展示板块提供的视觉设计灵感。
 
 Special thanks to SukiSU for inspiring the visual design of the contributors section.
 
-Community | 社区鸣谢
+## Community | 社区鸣谢
 
 感谢所有提交 Issue、提出功能建议、反馈软件缺陷、参与测试以及支持本项目发展的用户。
 
@@ -48,7 +53,7 @@ Thanks to everyone who reports issues, suggests features, provides feedback, par
 
 Every contribution, regardless of its size, deserves recognition.
 
-License and Attribution | 许可与版权归属
+## License and Attribution | 许可与版权归属
 
 SweetPotato-Manager is licensed under the GNU General Public License, version 3 (GPL-3.0-only).
 
@@ -62,14 +67,14 @@ Acknowledgement of third-party projects does not imply official affiliation, end
 
 ---
 
-Project: SweetPotato-Manager
+**Project:** SweetPotato-Manager
 
-Founder: LiSFeDCo_
+**Founder:** LiSFeDCo\_
 
-GitHub: "lsfdc233" (https://github.com/lsfdc233)
+**GitHub:** [lsfdc233](https://github.com/lsfdc233)
 
-License: "GPL-3.0-only" (LICENSE)
+**License:** [GPL-3.0-only](LICENSE)
 
-Copyright © 2026 LiSFeDCo_
+Copyright © 2026 LiSFeDCo\_
 
 Built with passion, powered by open source.
