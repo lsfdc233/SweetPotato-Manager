@@ -58,7 +58,16 @@ $rows = foreach ($id in $users.Keys) {
         $profile = Get-GitHubData "users/$([uri]::EscapeDataString($login))"
         if ($profile.id -eq $id -and $profile.name) { $name = $profile.name }
     } catch { Write-Warning "Using GitHub login for $login" }
-    $avatar = Invoke-WebRequest "https://avatars.githubusercontent.com/u/$($id)?s=192" -TimeoutSec 25 -MaximumRetryCount 2
+    # A reset before the HTTP response (e.g. TLS EOF) can bypass MaximumRetryCount.
+    for ($retry = 0; ; $retry++) {
+        try {
+            $avatar = Invoke-WebRequest "https://avatars.githubusercontent.com/u/$($id)?s=192" -TimeoutSec 25 -MaximumRetryCount 2
+            break
+        } catch [System.Net.Http.HttpRequestException], [System.IO.IOException] {
+            if ($retry -ge 2 -or $_.Exception.Response) { throw }
+            Start-Sleep -Seconds ($retry + 1)
+        }
+    }
     $extension = switch ($avatar.Headers['Content-Type'][0]) {
         'image/jpeg' { 'jpg' }
         'image/png' { 'png' }
