@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LiSFeDCo_ (lsfdc233)
+// SPDX-License-Identifier: GPL-3.0-only
+
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -6,7 +9,6 @@ using SweetPotatoManager.Services;
 using SweetPotatoManager.Views;
 using SweetPotatoManager.Services.Updates;
 using Microsoft.UI.Xaml.Navigation;
-using Windows.Graphics;
 
 namespace SweetPotatoManager;
 
@@ -370,7 +372,7 @@ public sealed partial class MainWindow : Window
         while (true)
         {
             var passwordBox = new PasswordBox { PlaceholderText = "AuthMe 密码" };
-            var panel = new StackPanel { Spacing = 10, MinWidth = 420 };
+            var panel = new StackPanel { Spacing = 10, MaxWidth = 420 };
             panel.Children.Add(new TextBlock
             {
                 Text = $"请输入 {config.PlayerName} 的 AuthMe 密码，登录 {ServerLinkService.DisplayUrl(config.ServerAddress, config.ServerTls)}。",
@@ -423,7 +425,7 @@ public sealed partial class MainWindow : Window
         {
             var passwordBox = new PasswordBox { PlaceholderText = "密码（4-128 字符）" };
             var confirmBox = new PasswordBox { PlaceholderText = "再次输入密码" };
-            var panel = new StackPanel { Spacing = 8, MinWidth = 420 };
+            var panel = new StackPanel { Spacing = 8, MaxWidth = 420 };
             panel.Children.Add(new TextBlock
             {
                 Text = $"为 {ConfigStore.Current.PlayerName} 设置 AuthMe 密码。注册成功后会自动登录。",
@@ -502,27 +504,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern uint GetDpiForWindow(nint hwnd);
-
-    private void ResizeAndCenter(int width, int height)
-    {
-        try
-        {
-            var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary);
-            var scale = Math.Max(1, GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96d);
-            width = Math.Min((int)(width * scale), area.WorkArea.Width - 32);
-            height = Math.Min((int)(height * scale), area.WorkArea.Height - 32);
-            AppWindow.Resize(new SizeInt32(width, height));
-            AppWindow.Move(new PointInt32(
-                area.WorkArea.X + (area.WorkArea.Width - width) / 2,
-                area.WorkArea.Y + (area.WorkArea.Height - height) / 2));
-        }
-        catch
-        {
-            // 原型不因窗口 API 失败而退出
-        }
-    }
+    private void ResizeAndCenter(int width, int height) => WindowPlacement.Center(this, width, height);
 
     public void Navigate(string tag)
     {

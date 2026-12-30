@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LiSFeDCo_ (lsfdc233)
+// SPDX-License-Identifier: GPL-3.0-only
+
 using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -11,6 +14,7 @@ internal static class WindowGlass
     // after the desktop material has attached. WinUI tracks system policy and theme.
     internal static void Apply(Window window, Panel root)
     {
+        WindowPlacement.Track(window, root);
         try
         {
             if (!DesktopAcrylicController.IsSupported()) return;

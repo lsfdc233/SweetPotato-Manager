@@ -24,6 +24,26 @@
                 <Setter Property="Background" Value="{ThemeResource AcrylicInAppFillColorDefaultBrush}"/>
             </Style>
             <ImageBrush x:Key="LandscapeBrush" ImageSource="ms-appx:///Assets/HomeLandscape.png" Stretch="UniformToFill"/>
+            <Style x:Key="ArticleDivider" TargetType="Border">
+                <Setter Property="Height" Value="1"/>
+                <Setter Property="Background" Value="{ThemeResource DividerStrokeColorDefaultBrush}"/>
+            </Style>
+            <Style x:Key="ArticleCode" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}"/>
+            </Style>
+            <Style x:Key="ArticleQuote" TargetType="Border">
+                <Setter Property="BorderBrush" Value="{ThemeResource AccentFillColorDefaultBrush}"/>
+            </Style>
+            <Style x:Key="ArticleAlert" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
+            </Style>
+            <Style x:Key="ArticleTableRow" TargetType="Grid">
+                <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                <Setter Property="BorderBrush" Value="{ThemeResource DividerStrokeColorDefaultBrush}"/>
+            </Style>
+            <Style x:Key="ArticleTableHeader" TargetType="Grid" BasedOn="{StaticResource ArticleTableRow}">
+                <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}"/>
+            </Style>
             <FontFamily x:Key="ManagerIcons">ms-appx:///Assets/IconPacks/Default.ttf#SPCM Default</FontFamily>
             <x:Double x:Key="SettingsPageWidth">1000</x:Double>
             <x:Double x:Key="SettingsRowSpacing">2</x:Double>

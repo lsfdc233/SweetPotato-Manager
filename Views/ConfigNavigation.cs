@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LiSFeDCo_ (lsfdc233)
+// SPDX-License-Identifier: GPL-3.0-only
+
 using System.Collections.ObjectModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LiSFeDCo_ (lsfdc233)
+// SPDX-License-Identifier: GPL-3.0-only
+
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using SweetPotatoManager.Services;
@@ -10,6 +13,19 @@ public sealed partial class InstallPage : Page
     private InstallState? _saved;
     private bool _wasBusy;
     private MainWindow Window => (MainWindow)AppServices.MainWindow!;
+
+    private void HeaderResized(object sender, SizeChangedEventArgs args) =>
+        Grid.SetRow(MigrationButton, args.NewSize.Width < 490 ? 1 : 0);
+
+    private void CardsResized(object sender, SizeChangedEventArgs args)
+    {
+        bool narrow = args.NewSize.Width < 690;
+        Grid.SetColumnSpan(PathCard, narrow ? 2 : 1);
+        Grid.SetColumnSpan(CurrentCard, narrow ? 2 : 1);
+        Grid.SetRow(CurrentCard, narrow ? 1 : 0);
+        Grid.SetColumn(CurrentCard, narrow ? 0 : 1);
+        ((Grid)sender).RowSpacing = narrow ? 12 : 0;
+    }
 
     public InstallPage()
     {

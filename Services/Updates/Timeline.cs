@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LiSFeDCo_ (lsfdc233)
+// SPDX-License-Identifier: GPL-3.0-only
+
 namespace SweetPotatoManager.Services.Updates;
 
 public enum EventType { All, Run, Operation, Combination, Backup, Version }

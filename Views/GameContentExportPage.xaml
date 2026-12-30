@@ -1,6 +1,7 @@
 <Page x:Class="SweetPotatoManager.Views.GameContentExportPage"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer x:Name="Viewport" VerticalScrollBarVisibility="Auto">
     <Grid RowSpacing="8" Padding="0,0,4,8">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -112,4 +113,5 @@
             </StackPanel>
         </ScrollViewer>
     </Grid>
+    </ScrollViewer>
 </Page>

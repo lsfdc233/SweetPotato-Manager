@@ -34,6 +34,7 @@
             </Border>
         </DataTemplate>
     </Page.Resources>
+    <ScrollViewer x:Name="Viewport" VerticalScrollBarVisibility="Auto">
     <Grid RowSpacing="8" Padding="0,0,4,8">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -82,4 +83,5 @@
             </StackPanel>
         </Grid>
     </Grid>
+    </ScrollViewer>
 </Page>

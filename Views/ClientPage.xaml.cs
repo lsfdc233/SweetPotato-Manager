@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LiSFeDCo_ (lsfdc233)
+// SPDX-License-Identifier: GPL-3.0-only
+
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using SweetPotatoManager.Services;
@@ -25,6 +28,7 @@ public sealed partial class ClientPage : Page
     public ClientPage()
     {
         InitializeComponent();
+        ListViewport.Attach(Viewport, 200);
         Loaded += (_, _) => { _context.ManagerChanged += ShowManager; ShowManager(); };
         Unloaded += (_, _) =>
         {

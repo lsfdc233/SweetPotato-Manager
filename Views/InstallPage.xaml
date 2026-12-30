@@ -5,7 +5,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ScrollViewer x:Name="InstallScroll">
         <StackPanel Padding="12,16,12,24" Spacing="12">
-            <Grid>
+            <Grid RowSpacing="6" SizeChanged="HeaderResized">
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                 <StackPanel Orientation="Horizontal" Spacing="12">
                     <Button x:Name="BackButton" Content="返回启动设置" Click="BackToLaunch"/>
                     <TextBlock Text="安装与修复" Style="{StaticResource ListPageTitle}" VerticalAlignment="Center"/>
@@ -29,12 +30,13 @@
                 </Grid>
             </Border>
 
-            <Grid ColumnSpacing="12">
+            <Grid ColumnSpacing="12" SizeChanged="CardsResized">
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="1.35*"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
-                <Border Padding="20" CornerRadius="14"
+                <Border x:Name="PathCard" Padding="20" CornerRadius="14"
                         Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                         BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
                     <StackPanel Spacing="10">
@@ -65,7 +67,7 @@
                     </StackPanel>
                 </Border>
 
-                <Border Grid.Column="1" Padding="20" CornerRadius="14"
+                <Border x:Name="CurrentCard" Grid.Column="1" Padding="20" CornerRadius="14"
                         Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                         BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
                     <StackPanel Spacing="10">

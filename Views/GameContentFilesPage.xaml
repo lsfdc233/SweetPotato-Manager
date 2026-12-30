@@ -4,7 +4,8 @@
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Page.Resources>
         <DataTemplate x:Key="FileRowTemplate">
-            <Grid ColumnSpacing="12" Padding="0,7">
+            <Grid ColumnSpacing="12" Padding="0,7" SizeChanged="RowResized">
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
@@ -15,20 +16,23 @@
                     <local:FileIconView x:Name="FileArt"/>
                 </Border>
                 <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                         <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold"
-                                   TextTrimming="CharacterEllipsis" MaxWidth="380" VerticalAlignment="Center"/>
-                        <Border Padding="6,1" CornerRadius="4" VerticalAlignment="Center"
+                                   ToolTipService.ToolTip="{Binding Title}" TextTrimming="CharacterEllipsis" MaxWidth="380" VerticalAlignment="Center"/>
+                        <Border Grid.Column="1" Padding="6,1" CornerRadius="4" VerticalAlignment="Center"
                                 Background="{ThemeResource ControlAltFillColorSecondaryBrush}">
                             <TextBlock Text="{Binding StateLabel}" FontSize="10"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                         </Border>
-                    </StackPanel>
-                    <ContentPresenter Content="{Binding Tag, ElementName=FileArt}" HorizontalAlignment="Left"/>
-                    <TextBlock Text="{Binding Subtitle}" FontSize="11" TextTrimming="CharacterEllipsis"
+                    </Grid>
+                    <Viewbox MaxHeight="27" Stretch="Uniform" HorizontalAlignment="Left">
+                        <ContentPresenter Content="{Binding Tag, ElementName=FileArt}" HorizontalAlignment="Left"/>
+                    </Viewbox>
+                    <TextBlock Text="{Binding Subtitle}" ToolTipService.ToolTip="{Binding Subtitle}" FontSize="11" TextTrimming="CharacterEllipsis"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                 </StackPanel>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <StackPanel Grid.Column="2" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                     <Button Content="{Binding ToggleLabel}" Tag="{Binding Item}" Click="ToggleClicked"
                             IsEnabled="{Binding CanModify}" Padding="10,5" MinWidth="58"/>
                     <Button Content="打开位置" Tag="{Binding Item}" Click="OpenClicked" Padding="10,5"/>
@@ -38,6 +42,7 @@
             </Grid>
         </DataTemplate>
     </Page.Resources>
+    <ScrollViewer x:Name="Viewport" VerticalScrollBarVisibility="Auto">
     <Grid RowSpacing="8" Padding="0,0,4,8">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -58,25 +63,24 @@
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
             <StackPanel Spacing="8">
-                <Grid ColumnSpacing="8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBox x:Name="SearchBox" PlaceholderText="搜索名称或文件名" TextChanged="SearchChanged"
-                             IsSpellCheckEnabled="False" VerticalAlignment="Center"/>
-                    <ComboBox x:Name="FilterBox" Grid.Column="1" Width="108" SelectionChanged="FilterChanged"
-                              VerticalAlignment="Center" AutomationProperties.Name="启用状态筛选"/>
-                    <Button x:Name="RefreshButton" Grid.Column="2" Content="刷新" Click="RefreshClicked" Padding="10,5"/>
-                    <Button x:Name="OpenFolderButton" Grid.Column="3" Content="打开目录" Click="OpenFolderClicked" Padding="10,5"/>
-                    <Button x:Name="ConfigEditorButton" Grid.Column="4" Content="配置编辑器…" Click="ConfigEditorClicked"
-                            Visibility="Collapsed" Padding="10,5" ToolTipService.ToolTip="前往「配置文件」页修改 Mod 配置"/>
-                    <ProgressRing x:Name="BusyRing" Grid.Column="5" Width="18" Height="18" IsActive="False"
-                                  Visibility="Collapsed" VerticalAlignment="Center"/>
+                <Grid ColumnSpacing="8" SizeChanged="ToolbarResized">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <Grid x:Name="Query" ColumnSpacing="8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBox x:Name="SearchBox" PlaceholderText="搜索名称或文件名" TextChanged="SearchChanged"
+                                 IsSpellCheckEnabled="False" VerticalAlignment="Center"/>
+                        <ComboBox x:Name="FilterBox" Grid.Column="1" Width="108" SelectionChanged="FilterChanged"
+                                  VerticalAlignment="Center" AutomationProperties.Name="启用状态筛选"/>
+                    </Grid>
+                    <StackPanel x:Name="Commands" Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                        <Button x:Name="RefreshButton" Content="刷新" Click="RefreshClicked" Padding="10,5"/>
+                        <Button x:Name="OpenFolderButton" Content="打开目录" Click="OpenFolderClicked" Padding="10,5"/>
+                        <Button x:Name="ConfigEditorButton" Content="配置编辑器…" Click="ConfigEditorClicked"
+                                Visibility="Collapsed" Padding="10,5" ToolTipService.ToolTip="前往「配置文件」页修改 Mod 配置"/>
+                        <ProgressRing x:Name="BusyRing" Width="18" Height="18" IsActive="False"
+                                      Visibility="Collapsed" VerticalAlignment="Center"/>
+                    </StackPanel>
                 </Grid>
                 <TextBlock x:Name="CountText" FontSize="11" TextWrapping="Wrap"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
@@ -98,4 +102,5 @@
             </StackPanel>
         </Grid>
     </Grid>
+    </ScrollViewer>
 </Page>

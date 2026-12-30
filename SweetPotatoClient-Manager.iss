@@ -24,6 +24,7 @@ Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.i
 #endif
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
+; LICENSE、NOTICE、ACKNOWLEDGEMENTS.md 和 licenses\* 由 build-installer.ps1 校验后随 VeloSetup 安装到 current。
 [Files]
 Source: "{#VeloSetup}"; DestName: "SPCM-Payload.exe"; Flags: dontcopy
 

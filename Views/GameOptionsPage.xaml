@@ -15,9 +15,9 @@
             </Grid>
         </DataTemplate>
     </Page.Resources>
-    <Grid Padding="24,16,24,20" RowSpacing="16">
+    <Grid x:Name="PageLayout" Padding="24,16,24,20" RowSpacing="16">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-        <TextBlock Text="内容与存档" Style="{StaticResource ListPageTitle}"/>
+        <TextBlock x:Name="PageTitle" Text="内容与存档" Style="{StaticResource ListPageTitle}"/>
         <Grid x:Name="ContentGrid" Grid.Row="1" ColumnSpacing="18">
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
             <Grid.ColumnDefinitions>

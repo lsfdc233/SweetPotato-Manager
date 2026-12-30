@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LiSFeDCo_ (lsfdc233)
+// SPDX-License-Identifier: GPL-3.0-only
+
 using SweetPotatoManager.Services;
 using SweetPotatoManager.Services.Git;
 using SweetPotatoManager.Services.Updates;
@@ -166,6 +169,7 @@ try
     }
     await CrashTests();
     await StartupUpdateTests.Run(root, Check);
+    LayoutAndLicenseTests.Run(Path.Combine(root, "license-catalog"), Check);
     await ContributorTests.Run(Check);
     await FileIconTests.Run(Path.Combine(root, "file-icons"), Check);
     await InstallTests.Run(Path.Combine(root, "install"), Check);

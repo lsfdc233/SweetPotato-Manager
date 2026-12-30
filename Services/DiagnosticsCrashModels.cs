@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LiSFeDCo_ (lsfdc233)
+// SPDX-License-Identifier: GPL-3.0-only
+
 namespace SweetPotatoManager.Services.Diagnostics;
 
 public sealed record CrashDocument(string Name, string Text);

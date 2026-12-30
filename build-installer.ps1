@@ -87,6 +87,14 @@ $data.SpcmFiles = Get-PackageInventory (Join-Path $Output $full[0].FileName)
 $data | ConvertTo-Json -Depth 10 -Compress | Set-Content $index -Encoding utf8NoBOM
 $bundle = Join-Path $Output 'SPCM-win-x64-Portable.zip'
 $names = (Get-PackageInventory $bundle).Keys
+# The Inno payload uses the same full package as Velopack.
+$documents = @('LICENSE','NOTICE','ACKNOWLEDGEMENTS.md','licenses/repositories.json','Views/LicenseWindow.xbf')
+$documents += Get-ChildItem -LiteralPath licenses -File | Where-Object Extension -In '.md','.txt','.markdown' | ForEach-Object { "licenses/$($_.Name)" }
+foreach ($document in $documents) {
+    if ($names -notcontains "current/$document" -or !$data.SpcmFiles.ContainsKey("lib/app/$document")) {
+        throw "Missing license resource: $document"
+    }
+}
 $contributors = @(Get-Content "obj/Release/contributors/Contributors.json" -Raw | ConvertFrom-Json | ForEach-Object { $_ })
 if (!$contributors.Count) { throw 'Missing contributors' }
 foreach ($person in $contributors) {

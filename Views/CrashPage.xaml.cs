@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LiSFeDCo_ (lsfdc233)
+// SPDX-License-Identifier: GPL-3.0-only
+
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using SweetPotatoManager.Services;
@@ -20,6 +23,7 @@ public sealed partial class CrashPage : Page
     public CrashPage()
     {
         InitializeComponent();
+        ListViewport.Attach(Viewport, 155);
         ReportChoice.SelectedIndex = 0;
         ReportChoice.SelectionChanged += (_, _) =>
         {

@@ -31,13 +31,13 @@
                 </LinearGradientBrush>
             </Rectangle.Fill>
         </Rectangle>
-        <Grid Padding="24,22,22,22" RowSpacing="14" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,1,0">
+        <Grid x:Name="UpdateRail" Padding="24,22,22,22" RowSpacing="14" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,1,0">
             <Grid.RowDefinitions>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
             <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <StackPanel Spacing="16" Padding="0,0,5,0">
+                <StackPanel x:Name="Options" Spacing="16" Padding="0,0,5,0">
                     <TextBlock x:Name="Heading" Text="管理器更新" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap"/>
                     <Grid ColumnSpacing="10" HorizontalAlignment="Left">
                         <Grid.ColumnDefinitions>
@@ -90,7 +90,7 @@
                     </Expander>
                 </StackPanel>
             </ScrollViewer>
-            <StackPanel Grid.Row="1" Spacing="12">
+            <StackPanel x:Name="Commands" Grid.Row="1" Spacing="12">
                 <TextBlock x:Name="Status" Style="{StaticResource Caption}" AutomationProperties.LiveSetting="Polite"
                            MaxLines="4" TextTrimming="CharacterEllipsis" IsTextSelectionEnabled="True"/>
                 <ProgressBar x:Name="Progress"/>
@@ -115,30 +115,7 @@
             </StackPanel>
         </Grid>
         <ScrollViewer x:Name="Article" Grid.Column="1" VerticalScrollBarVisibility="Auto" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
-            <StackPanel x:Name="Notes" Padding="30,24,32,40" Spacing="12">
-                <StackPanel.Resources>
-                    <Style x:Key="ArticleDivider" TargetType="Border">
-                        <Setter Property="Height" Value="1"/>
-                        <Setter Property="Background" Value="{ThemeResource DividerStrokeColorDefaultBrush}"/>
-                    </Style>
-                    <Style x:Key="ArticleCode" TargetType="Border">
-                        <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}"/>
-                    </Style>
-                    <Style x:Key="ArticleQuote" TargetType="Border">
-                        <Setter Property="BorderBrush" Value="{ThemeResource AccentFillColorDefaultBrush}"/>
-                    </Style>
-                    <Style x:Key="ArticleAlert" TargetType="TextBlock">
-                        <Setter Property="Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
-                    </Style>
-                    <Style x:Key="ArticleTableRow" TargetType="Grid">
-                        <Setter Property="BorderThickness" Value="0,0,0,1"/>
-                        <Setter Property="BorderBrush" Value="{ThemeResource DividerStrokeColorDefaultBrush}"/>
-                    </Style>
-                    <Style x:Key="ArticleTableHeader" TargetType="Grid" BasedOn="{StaticResource ArticleTableRow}">
-                        <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}"/>
-                    </Style>
-                </StackPanel.Resources>
-            </StackPanel>
+            <StackPanel x:Name="Notes" Padding="30,24,32,40" Spacing="12"/>
         </ScrollViewer>
     </Grid>
 </Window>

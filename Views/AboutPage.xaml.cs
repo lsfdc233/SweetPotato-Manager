@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LiSFeDCo_ (lsfdc233)
+// SPDX-License-Identifier: GPL-3.0-only
+
 using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -118,5 +121,8 @@ public sealed partial class AboutPage : Page
     private void OpenBackupRepoClicked(object sender, RoutedEventArgs e) => OpenUrl(AppInfo.ManagerBackupRepo);
     private void OpenProxyClicked(object sender, RoutedEventArgs e) => OpenUrl(AppInfo.GhProxyPrefix + AppInfo.ManagerMainRepo);
     private void OpenContributingClicked(object sender, RoutedEventArgs e) => OpenUrl(AppInfo.ManagerMainRepo + "#贡献");
-    private void OpenLicenseClicked(object sender, RoutedEventArgs e) => OpenUrl(AppInfo.ManagerMainRepo + "/blob/main/LICENSE");
+    private void OpenLicenseClicked(object sender, RoutedEventArgs e)
+    {
+        if (AppServices.MainWindow is Window owner) LicenseWindow.Open(owner);
+    }
 }

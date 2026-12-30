@@ -22,9 +22,9 @@
     <AssemblyName>SweetPotato Manager</AssemblyName>
     <Version>0.4.2</Version>
     <ContributorDir>$(MSBuildProjectDirectory)\obj\$(Configuration)\contributors</ContributorDir>
-    <FileVersion>0.4.2.4223</FileVersion>
+    <FileVersion>0.4.2.4231</FileVersion>
     <AssemblyVersion>0.4.2.0</AssemblyVersion>
-    <InformationalVersion>v0.4.2-04223</InformationalVersion>
+    <InformationalVersion>v0.4.2-04231</InformationalVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK.Base" Version="1.8.251216001" />
@@ -42,6 +42,8 @@
     <PackageReference Include="SharpZipLib" Version="1.4.2" />
   </ItemGroup>
   <ItemGroup>
+    <Content Include="LICENSE;NOTICE;ACKNOWLEDGEMENTS.md;licenses\*.txt;licenses\*.md;licenses\*.markdown" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(ContributorDir)\repositories.json" Link="licenses\repositories.json" CopyToOutputDirectory="Always" />
     <EmbeddedResource Include="docs/releases/$(InformationalVersion).md" LogicalName="ManagerRelease.md" />
     <EmbeddedResource Include="$(ContributorDir)\Contributors.json" LogicalName="Contributors.json" />
     <EmbeddedResource Include="Assets/NeoForge-21.1.264.sha256" LogicalName="NeoForge.sha256" />
@@ -66,6 +68,9 @@
     <None Remove="PCL-CE\**" />
     <EmbeddedResource Remove="PCL-CE\**" />
   </ItemGroup>
+  <Target Name="BuildLicenseLinks" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildProjectDirectory)\build-licenses.ps1&quot; -Output &quot;$(ContributorDir)\repositories.json&quot;" />
+  </Target>
   <Target Name="FetchContributors" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
     <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildProjectDirectory)\build-contributors.ps1&quot; -Output &quot;$(ContributorDir)&quot;" />
     <ReadLinesFromFile File="$(ContributorDir)\avatars.txt">

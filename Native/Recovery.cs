@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LiSFeDCo_ (lsfdc233)
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Standalone .NET Framework helper. It must run even when the new WinUI build cannot start.
 using System;
 using System.Diagnostics;

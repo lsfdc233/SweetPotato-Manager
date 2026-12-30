@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LiSFeDCo_ (lsfdc233)
+// SPDX-License-Identifier: GPL-3.0-only
+
 namespace SweetPotatoManager.Services.Updates;
 
 // Presentation hints only. Neither selection nor file operations depend on the similarity threshold.

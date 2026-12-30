@@ -132,6 +132,10 @@ SweetPotato-Manager 为独立开发的开源项目，与上述项目及其开发
 
 ## 开源许可证
 
+从「关于 → 查看许可证」可以离线阅读 `LICENSE`、`ACKNOWLEDGEMENTS.md`、`NOTICE` 和 `licenses/` 中的参考项目许可。点击项目右侧的回形针会在浏览器中打开仓库。
+
+新增参考项目时，将许可原文保存为 `licenses/<项目名>.txt` 或 `.md`，把仓库检出到 `Other Projects/<项目名>`。在 Windows 上构建时按文件名匹配本地 Git 的 `origin`，缺失时使用 [源码映射](licenses/repositories.json)。运行 `pwsh -File ./build-licenses.ps1 -Output licenses/repositories.json` 可以刷新源码映射，提交前请检查生成的地址是否适合公开。普通构建只写入中间目录。
+
 本项目采用 **GNU General Public License v3.0 only（GPL-3.0-only）** 授权。
 
 任何人均可在遵守许可证条款的前提下使用、研究、修改和重新分发本项目。分发受 GPL 约束的衍生作品时，须遵守 GPL v3 的相应授权及源代码提供义务。

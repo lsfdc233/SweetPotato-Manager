@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LiSFeDCo_ (lsfdc233)
+// SPDX-License-Identifier: GPL-3.0-only
+
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -19,7 +22,7 @@ public sealed partial class OverviewPage
         RequestedTheme = ActualTheme,
         PrimaryButtonText = accept,
         CloseButtonText = accept == "" ? "关闭" : "取消",
-        Content = new ScrollViewer { Content = content, MaxHeight = Math.Clamp(ActualHeight - 190, 160, 550), Padding = new Thickness(0, 0, 10, 0) }
+        Content = new ScrollViewer { Content = content, MaxHeight = Math.Clamp(XamlRoot.Size.Height - 210, 92, 550), Padding = new Thickness(0, 0, 10, 0) }
     };
 
     private void SurfaceChanged(object sender, SizeChangedEventArgs e)
@@ -61,7 +64,7 @@ public sealed partial class OverviewPage
         Play.MinWidth = area >= 630 ? 124 : 98;
         Actions.Orientation = area < 300 ? Orientation.Vertical : Orientation.Horizontal;
         RefreshLabel.Visibility = area < 490 ? Visibility.Collapsed : Visibility.Visible;
-        Replay.Visibility = area < 350 ? Visibility.Collapsed : Visibility.Visible;
+        ReplayLabel.Visibility = AppearanceLabel.Visibility = area < 430 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private static LinearGradientBrush Overlay(int shade)

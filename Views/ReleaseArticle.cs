@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LiSFeDCo_ (lsfdc233)
+// SPDX-License-Identifier: GPL-3.0-only
+
 using Markdig.Extensions.Alerts;
 using Markdig.Extensions.Tables;
 using Markdig.Syntax;
@@ -16,23 +19,34 @@ using Span = Microsoft.UI.Xaml.Documents.Span;
 namespace SweetPotatoManager.Views;
 
 /// <summary>只创建原生阅读控件，不将发布内容作为 HTML、XAML 或命令执行。</summary>
-internal sealed class ReleaseArticle(ResourceDictionary styles)
+internal sealed class ReleaseArticle(Action<string>? openDocument)
 {
     private int _remaining = 1600;
     private int _images = 8;
 
-    internal static void Render(StackPanel panel, string markdown, string version)
+    internal static void Render(StackPanel panel, string markdown, string version, Action<string>? openDocument = null)
     {
         panel.Children.Clear();
         try
         {
-            var renderer = new ReleaseArticle(panel.Resources);
+            // Release summaries are bounded. A local license must remain readable in full.
+            if (openDocument != null && markdown.Length > 96 * 1024)
+            {
+                panel.Children.Add(Text(markdown));
+                return;
+            }
+            var renderer = new ReleaseArticle(openDocument);
             renderer.Blocks(panel, ManagerReleaseNotes.Parse(markdown, version));
+            if (openDocument != null && renderer._remaining <= 0)
+            {
+                panel.Children.Clear();
+                panel.Children.Add(Text(markdown));
+            }
         }
         catch (Exception)
         {
             panel.Children.Clear();
-            panel.Children.Add(Text(markdown[..Math.Min(markdown.Length, 32000)]));
+            panel.Children.Add(Text(openDocument != null ? markdown : markdown[..Math.Min(markdown.Length, 32000)]));
         }
     }
 
@@ -42,7 +56,7 @@ internal sealed class ReleaseArticle(ResourceDictionary styles)
         LineHeight = 24
     };
 
-    private Style GetStyle(string key) => (Style)styles[key];
+    private Style GetStyle(string key) => (Style)Application.Current.Resources[key];
 
     private void Blocks(StackPanel panel, ContainerBlock blocks)
     {
@@ -193,6 +207,17 @@ internal sealed class ReleaseArticle(ResourceDictionary styles)
                     else style.FontStyle = FontStyle.Italic;
                     Inlines(style.Inlines, emphasis);
                     elements.Add(style);
+                    break;
+                case LinkInline { IsImage: true } image:
+                    // Linked badges use alt text inside the parent hyperlink.
+                    Inlines(elements, image);
+                    break;
+                case LinkInline local when openDocument != null && local.Url is { } path &&
+                    (path == "LICENSE" || path == "NOTICE" || path.StartsWith("licenses/", StringComparison.OrdinalIgnoreCase)):
+                    var document = new Hyperlink();
+                    document.Click += (_, _) => openDocument(path);
+                    Inlines(document.Inlines, local);
+                    elements.Add(document);
                     break;
                 case LinkInline link when ManagerReleaseNotes.SafeUrl(link.Url) is { } uri:
                     var action = new Hyperlink { NavigateUri = uri };

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LiSFeDCo_ (lsfdc233)
+// SPDX-License-Identifier: GPL-3.0-only
+
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -25,9 +28,20 @@ public sealed partial class GameContentSavesPage : Page
     private bool _folderMissing;
     private int _dataVersion;
 
+    private void RowResized(object sender, SizeChangedEventArgs args) => ListViewport.ReflowActions((Grid)sender, args.NewSize.Width);
+
+    private void CommandsResized(object sender, SizeChangedEventArgs args)
+    {
+        bool narrow = args.NewSize.Width < 435;
+        Grid.SetRow(MoreCommands, narrow ? 1 : 0);
+        Grid.SetColumn(MoreCommands, narrow ? 0 : 1);
+        ((Grid)sender).RowSpacing = narrow ? 8 : 0;
+    }
+
     public GameContentSavesPage()
     {
         InitializeComponent();
+        ListViewport.Attach(Viewport, 200);
     }
 
     private bool CanModifyNow => !(_context.StartingGame || _context.IsGameRunning);
@@ -244,7 +258,7 @@ public sealed partial class GameContentSavesPage : Page
             SelectedIndex = 0,
             MaxDropDownHeight = 360,
         };
-        var body = new StackPanel { Spacing = 10, MinWidth = 430, MaxWidth = 600 };
+        var body = new StackPanel { Spacing = 10, MaxWidth = 600 };
         body.Children.Add(new TextBlock { Text = "选择要恢复的备份：", FontSize = 12 });
         body.Children.Add(combo);
         body.Children.Add(new TextBlock

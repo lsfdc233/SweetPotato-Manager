@@ -217,6 +217,7 @@
                 </ScrollViewer>
             </Grid>
         </SplitView.Pane>
+        <ScrollViewer x:Name="Viewport" VerticalScrollBarVisibility="Auto">
         <Grid Padding="28,14,28,12" x:Name="PageGrid" SizeChanged="PageSizeChanged">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
@@ -374,5 +375,6 @@
                         Style="{StaticResource AccentButtonStyle}" Click="ApplyClicked"/>
             </Grid>
         </Grid>
+        </ScrollViewer>
     </SplitView>
 </Page>

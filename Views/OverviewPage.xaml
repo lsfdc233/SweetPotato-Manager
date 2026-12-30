@@ -20,10 +20,10 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <TextBlock Text="首页" Style="{StaticResource ListPageTitle}" VerticalAlignment="Center"/>
-                <Button x:Name="Replay" Grid.Column="1" Click="ReplayClicked" Style="{ThemeResource SubtleButtonStyle}">
+                <Button x:Name="Replay" AutomationProperties.Name="重播欢迎" ToolTipService.ToolTip="重播欢迎" Grid.Column="1" Click="ReplayClicked" Style="{ThemeResource SubtleButtonStyle}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE777;" FontSize="15"/>
-                        <TextBlock Text="重播欢迎"/>
+                        <TextBlock x:Name="ReplayLabel" Text="重播欢迎"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="RefreshBanner" Grid.Column="2" Click="RefreshBannerClicked"
@@ -37,11 +37,11 @@
                         <TextBlock x:Name="RefreshLabel" Text="刷新横幅"/>
                     </StackPanel>
                 </Button>
-                <Button x:Name="Appearance" Grid.Column="3" Click="EditCard"
+                <Button x:Name="Appearance" AutomationProperties.Name="编辑卡片" Grid.Column="3" Click="EditCard"
                         ToolTipService.ToolTip="编辑启动卡片与欢迎页">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE70F;" FontSize="15"/>
-                        <TextBlock Text="编辑卡片"/>
+                        <TextBlock x:Name="AppearanceLabel" Text="编辑卡片"/>
                     </StackPanel>
                 </Button>
             </Grid>

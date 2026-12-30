@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LiSFeDCo_ (lsfdc233)
+// SPDX-License-Identifier: GPL-3.0-only
+
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using SweetPotatoManager.Services;
@@ -26,7 +29,11 @@ public sealed partial class GameOptionsPage : Page
         Categories.ItemsSource = CompactCategories.ItemsSource = _categories;
         SizeChanged += (_, e) =>
         {
-            bool small = e.NewSize.Width < 800;
+            bool small = e.NewSize.Width < 800 || e.NewSize.Height < 465;
+            bool shortPage = e.NewSize.Height < 410;
+            PageLayout.Padding = small ? new Thickness(12, 8, 12, 8) : new Thickness(24, 16, 24, 20);
+            PageTitle.Visibility = shortPage ? Visibility.Collapsed : Visibility.Visible;
+            PageLayout.RowSpacing = shortPage ? 0 : 16;
             CategoryRail.Visibility = small ? Visibility.Collapsed : Visibility.Visible;
             RailWidth.Width = new GridLength(small ? 0 : 185);
             CompactCategories.Visibility = small ? Visibility.Visible : Visibility.Collapsed;

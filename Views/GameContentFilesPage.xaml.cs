@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LiSFeDCo_ (lsfdc233)
+// SPDX-License-Identifier: GPL-3.0-only
+
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
@@ -24,9 +27,22 @@ public sealed partial class GameContentFilesPage : Page
     private string? _loadError;
     private int _loadVersion;
 
+    private void RowResized(object sender, SizeChangedEventArgs args) => ListViewport.ReflowActions((Grid)sender, args.NewSize.Width);
+
+    private void ToolbarResized(object sender, SizeChangedEventArgs args)
+    {
+        bool narrow = args.NewSize.Width < 570;
+        Grid.SetColumnSpan(Query, narrow ? 2 : 1);
+        Grid.SetRow(Commands, narrow ? 1 : 0);
+        Grid.SetColumn(Commands, narrow ? 0 : 1);
+        Grid.SetColumnSpan(Commands, narrow ? 2 : 1);
+        ((Grid)sender).RowSpacing = narrow ? 8 : 0;
+    }
+
     public GameContentFilesPage()
     {
         InitializeComponent();
+        ListViewport.Attach(Viewport, 200);
         FilterBox.ItemsSource = new[] { "全部", "已启用", "已禁用" };
         FilterBox.SelectedIndex = 0;
     }

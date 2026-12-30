@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LiSFeDCo_ (lsfdc233)
+// SPDX-License-Identifier: GPL-3.0-only
+
 namespace SweetPotatoManager.Services.Diagnostics;
 
 /// <summary>只关联本次进程生成或追加的本地证据。无需启动器、网络或完整日志副本。</summary>

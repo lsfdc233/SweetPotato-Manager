@@ -30,6 +30,10 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      - name: Verify offline license index and local Git origins
+        shell: pwsh
+        run: ./Tests/LicenseBuild.ps1
+
       - name: Run isolated Windows regressions
         shell: pwsh
         run: dotnet run --project Tests/Updates.Tests.csproj -c Release
@@ -59,6 +63,13 @@ jobs:
           if ((Get-FileHash "dist/check/$($pkg.FileName)").Hash -ne $pkg.SHA256) { throw 'Bad package hash' }
           if ($feed.SpcmTag -ne (Get-Content VERSION -Raw).Trim()) { throw 'Bad version' }
           if (!(Test-Path -LiteralPath "dist/check/SweetPotatoClient-Manager $($feed.SpcmTag).exe")) { throw 'Missing setup' }
+
+      - name: Exercise WinUI layouts and dialogs on manual runs
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: ./Tests/NavigationSmoke.ps1
 
       - name: Upload portable artifact
         uses: actions/upload-artifact@v4

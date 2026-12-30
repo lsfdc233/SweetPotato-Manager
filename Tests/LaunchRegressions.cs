@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LiSFeDCo_ (lsfdc233)
+// SPDX-License-Identifier: GPL-3.0-only
+
 using System.Text.Json.Nodes;
 using SweetPotatoManager.Services.Diagnostics;
 using SweetPotatoManager.Services.Updates;

@@ -1,5 +1,12 @@
 # 神秘红薯管理器 · WinUI 3 视觉规范
 
+## 工作区与许可阅读器 · 04231
+
+- 主窗口、更新、许可、整合包导入统一以 DIP 指定期望尺寸，按显示器 DPI 换算一次，并限制在当前工作区。跨屏或缩放变化后重新约束还原窗口，保留普通拖动、贴靠和最大化。
+- 许可窗口在 680 DIP 以下将目录切换为抽屉，目录与正文各自滚动。更新窗口在 580 DIP 以下改为纵向排列。列表页给虚拟化列表保留有限高度，命令或摘要较长时可整页滚动。
+- `dotnet run --project Tests/Updates.Tests.csproj -c Release` 覆盖 7 种工作区尺寸、100% 至 250% 缩放及负坐标副屏。`pwsh -File Tests/LicenseBuild.ps1` 验证 Git 地址清理、离线映射与文件增删。
+- 在 Windows 桌面运行 `pwsh -File Tests/NavigationSmoke.ps1`。脚本在临时目录里构建隔离实例、调整窗口尺寸、检查列表可见高度与操作区边界，保存各页截图。不同缩放比的物理显示器之间移动窗口、任务栏位置变化和系统文字放大仍需真机复查。
+
 ## PowerToys 设计调研与应用 · 04223
 
 参考本地 `Other Projects/PowerToys` 中的 [Microsoft PowerToys](https://github.com/microsoft/PowerToys) 源码。下表中相对路径以 `src/settings-ui/Settings.UI/SettingsXAML/` 为起点。项目继续使用现有 WinUI、主题资源与 Default 图标字体，未引入 PowerToys 二进制、插图或额外运行库。[MIT 许可](../licenses/PowerToys.txt)与参考项目一同列入[鸣谢](../ACKNOWLEDGEMENTS.md)。

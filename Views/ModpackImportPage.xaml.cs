@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LiSFeDCo_ (lsfdc233)
+// SPDX-License-Identifier: GPL-3.0-only
+
 using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -29,7 +32,15 @@ public sealed partial class ModpackImportPage : Page
     public ModpackImportPage()
     {
         InitializeComponent();
+        ListViewport.Attach(Viewport, 226);
         Unloaded += (_, _) => _cancel?.Cancel();
+    }
+
+    private void SummaryResized(object sender, SizeChangedEventArgs args)
+    {
+        bool narrow = args.NewSize.Width < 610;
+        Grid.SetColumn(SelectionCommands, narrow ? 0 : 1);
+        Grid.SetRow(SelectionCommands, narrow ? 1 : 0);
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)

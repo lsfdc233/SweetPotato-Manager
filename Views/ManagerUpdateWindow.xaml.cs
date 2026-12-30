@@ -1,9 +1,10 @@
-using Microsoft.UI.Windowing;
+// SPDX-FileCopyrightText: 2026 LiSFeDCo_ (lsfdc233)
+// SPDX-License-Identifier: GPL-3.0-only
+
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using SweetPotatoManager.Services;
 using Velopack.Locators;
-using Windows.Graphics;
 
 namespace SweetPotatoManager.Views;
 
@@ -40,11 +41,7 @@ public sealed partial class ManagerUpdateWindow : Window
 
     internal void Present(Window owner, bool manual)
     {
-        var work = DisplayArea.GetFromWindowId(owner.AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
-        double scale = (owner.Content as FrameworkElement)?.XamlRoot?.RasterizationScale ?? 1;
-        int width = Math.Min((int)(1050 * scale), work.Width - 24);
-        int height = Math.Min((int)(735 * scale), work.Height - 24);
-        AppWindow.MoveAndResize(new RectInt32(work.X + (work.Width - width) / 2, work.Y + (work.Height - height) / 2, width, height));
+        WindowPlacement.Center(this, 1050, 735, owner);
         try { AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "icon.ico")); } catch { }
         Layout.RequestedTheme = (owner.Content as FrameworkElement)?.RequestedTheme ?? ElementTheme.Default;
         Refresh();
@@ -55,8 +52,15 @@ public sealed partial class ManagerUpdateWindow : Window
 
     private void LayoutChanged(object sender, SizeChangedEventArgs e)
     {
-        bool narrow = e.NewSize.Width < 690;
-        Rail.Width = narrow ? new GridLength(1, GridUnitType.Star) : new GridLength(348);
+        bool narrow = e.NewSize.Width < 580;
+        bool compact = e.NewSize.Width < 710 || e.NewSize.Height < 510;
+        Rail.Width = narrow ? new GridLength(1, GridUnitType.Star) : new GridLength(compact ? 296 : 348);
+        UpdateRail.Padding = compact ? new Thickness(12) : new Thickness(24, 22, 22, 22);
+        UpdateRail.RowSpacing = Commands.Spacing = compact ? 6 : 12;
+        Options.Spacing = compact ? 8 : 16;
+        Notes.Padding = compact ? new Thickness(14) : new Thickness(30, 24, 32, 40);
+        Heading.FontSize = compact ? 20 : 28;
+        Status.MaxLines = compact ? 2 : 4;
         ReadingColumn.Width = narrow ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
         TopRow.Height = narrow ? new GridLength(Math.Min(375, e.NewSize.Height * .56)) : new GridLength(1, GridUnitType.Star);
         BottomRow.Height = narrow ? new GridLength(1, GridUnitType.Star) : new GridLength(0);

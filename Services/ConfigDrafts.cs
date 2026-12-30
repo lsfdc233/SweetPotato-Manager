@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LiSFeDCo_ (lsfdc233)
+// SPDX-License-Identifier: GPL-3.0-only
+
 namespace SweetPotatoManager.Services;
 
 /// <summary>保留首次编辑的文档及其原始哈希，禁止将旧字段索引套用到外部更新后的文档。</summary>

@@ -9,13 +9,15 @@ try {
     $out = Join-Path $work gui
     $profileDir = New-Item -ItemType Directory "$work/profile"
     New-Item -ItemType Directory "$src/docs/releases" | Out-Null
-    foreach ($dir in 'Assets','Services','Views','Native') { Copy-Item -LiteralPath $dir -Destination "$src/" -Recurse }
-    Copy-Item build-contributors.ps1,*.cs,*.csproj,*.xaml,app.manifest,icon.ico "$src/"
+    foreach ($dir in 'Assets','Services','Views','Native','licenses') { Copy-Item -LiteralPath $dir -Destination "$src/" -Recurse }
+    Copy-Item LICENSE,NOTICE,ACKNOWLEDGEMENTS.md,build-licenses.ps1,build-contributors.ps1,*.cs,*.csproj,*.xaml,app.manifest,icon.ico "$src/"
     Copy-Item "docs/releases/$((Get-Content VERSION -Raw).Trim()).md" "$src/docs/releases/"
     Copy-Item "$PSScriptRoot/NavigationSmoke.cs.txt" "$src/NavigationSmoke.cs"
     $pack = New-Item -ItemType Directory "$work/SweetPotatoClient"
     '{"id":"smoke","mainClass":"test","libraries":[]}' | Set-Content "$pack/SweetPotatoClient.json"
     'fixture' | Set-Content "$pack/SweetPotatoClient.jar"
+    $mods = New-Item -ItemType Directory "$pack/mods"
+    'fixture' | Set-Content "$mods/long-name-for-a-local-test-mod-1.21.1-123456.jar.disabled"
     $cfg = New-Item -ItemType Directory "$profileDir/SweetPotatoClient-Manager/Data/Config" -Force
     @("clientPath: $pack", "autoCheckManager: false", "repository: http://127.0.0.1:1/fixture") | Set-Content "$cfg/config.yaml"
     Set-Location $src
@@ -31,7 +33,7 @@ try {
     dotnet build SweetPotatoClient-Manager.csproj -c Release -r win-x64 -o "$out/"
     if ($LASTEXITCODE) { throw "Smoke build failed" }
     $process = Start-Process -FilePath "$out/SweetPotato Manager.exe" -WindowStyle Hidden -PassThru
-    if (!$process.WaitForExit(120000)) { throw "Smoke timeout" }
+    if (!$process.WaitForExit(180000)) { throw "Smoke timeout" }
     $log = Get-Content "$profileDir/result.log"
     $log
     if ($process.ExitCode -ne 0 -or $log[-1] -ne 'PASS') { throw "Smoke failed, exit code $($process.ExitCode)" }

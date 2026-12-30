@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LiSFeDCo_ (lsfdc233)
+// SPDX-License-Identifier: GPL-3.0-only
+
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
@@ -33,6 +36,7 @@ public sealed partial class GameContentExportPage : Page
     public GameContentExportPage()
     {
         InitializeComponent();
+        ListViewport.Attach(Viewport, 200);
     }
 
     private GameContentExportFormat SelectedFormat =>

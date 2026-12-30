@@ -1,6 +1,7 @@
-using Microsoft.UI.Windowing;
+// SPDX-FileCopyrightText: 2026 LiSFeDCo_ (lsfdc233)
+// SPDX-License-Identifier: GPL-3.0-only
+
 using Microsoft.UI.Xaml;
-using Windows.Graphics;
 using WinRT.Interop;
 
 namespace SweetPotatoManager.Views;
@@ -15,17 +16,7 @@ public sealed partial class ModpackImportWindow : Window
         InitializeComponent();
         Title = "导入整合包";
         WindowGlass.Apply(this, Root);
-        try
-        {
-            var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary);
-            var width = Math.Min(1180, Math.Max(780, area.WorkArea.Width - 100));
-            var height = Math.Min(900, Math.Max(640, area.WorkArea.Height - 100));
-            AppWindow.Resize(new SizeInt32(width, height));
-        }
-        catch
-        {
-            // 调整窗口大小失败不影响导入。
-        }
+        WindowPlacement.Center(this, 1180, 900, AppServices.MainWindow);
         RootFrame.Navigate(typeof(ModpackImportPage), gameDir);
         Closed += (_, _) =>
         {

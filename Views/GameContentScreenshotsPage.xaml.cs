@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LiSFeDCo_ (lsfdc233)
+// SPDX-License-Identifier: GPL-3.0-only
+
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Microsoft.UI.Xaml;
@@ -30,6 +33,7 @@ public sealed partial class GameContentScreenshotsPage : Page
     public GameContentScreenshotsPage()
     {
         InitializeComponent();
+        ListViewport.Attach(Viewport, 200);
     }
 
     private bool CanModifyNow => !(_context.StartingGame || _context.IsGameRunning);
@@ -215,8 +219,8 @@ public sealed partial class GameContentScreenshotsPage : Page
         {
             Source = bitmap,
             Stretch = Stretch.Uniform,
-            MaxWidth = 900,
-            MaxHeight = 580,
+            MaxWidth = Math.Clamp(XamlRoot.Size.Width - 100, 140, 900),
+            MaxHeight = Math.Clamp(XamlRoot.Size.Height - 230, 96, 580),
             HorizontalAlignment = HorizontalAlignment.Center,
         };
         var body = new StackPanel { Spacing = 8, MaxWidth = 920 };

@@ -3,6 +3,7 @@
     x:Class="SweetPotatoManager.Views.ModpackImportPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer x:Name="Viewport" VerticalScrollBarVisibility="Auto">
     <Grid Padding="24,16,24,18" RowSpacing="10">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -36,9 +37,9 @@
                             Click="PickClicked"/>
                     <Button x:Name="ReloadButton" Content="重新解析" Click="ReloadClicked" IsEnabled="False"/>
                     <Button x:Name="CancelButton" Content="取消操作" Click="CancelClicked" Visibility="Collapsed"/>
-                    <TextBlock x:Name="FileText" VerticalAlignment="Center" Text="尚未选择文件"
-                               TextTrimming="CharacterEllipsis" MaxWidth="560"/>
                 </StackPanel>
+                <TextBlock x:Name="FileText" VerticalAlignment="Center" Text="尚未选择文件"
+                               TextWrapping="Wrap"/>
                 <TextBlock FontSize="11" Opacity="0.7" TextWrapping="Wrap"
                            Text="导入先生成统一清单与差异预览，不会直接覆盖实例。CurseForge 精确文件信息通过官方接口解析：设置环境变量 CURSEFORGE_API_KEY 后重新解析；未设置时仍可读取覆盖层。受限分发的文件可打开官方页面手动下载，再用「手动导入…」校验。"/>
             </StackPanel>
@@ -53,7 +54,8 @@
                 Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
             <StackPanel Spacing="6">
-                <Grid ColumnSpacing="10">
+                <Grid ColumnSpacing="10" RowSpacing="6" SizeChanged="SummaryResized">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
@@ -63,7 +65,7 @@
                                    TextWrapping="Wrap"/>
                         <TextBlock x:Name="PackMeta" FontSize="12" Opacity="0.72" TextWrapping="Wrap" Text=""/>
                     </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6"
+                    <StackPanel x:Name="SelectionCommands" Grid.Column="1" Orientation="Horizontal" Spacing="6"
                                 VerticalAlignment="Center">
                         <Button x:Name="SelectAllButton" Content="全选可选项" Click="SelectAllClicked"
                                 IsEnabled="False"/>
@@ -115,4 +117,5 @@
             </Grid>
         </Border>
     </Grid>
+    </ScrollViewer>
 </Page>

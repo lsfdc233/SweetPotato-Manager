@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LiSFeDCo_ (lsfdc233)
+// SPDX-License-Identifier: GPL-3.0-only
+
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using SweetPotatoManager.Services.Updates;
@@ -21,20 +24,21 @@ namespace SweetPotatoManager
             throw new TimeoutException("Page or image did not become ready");
         }
 
-        private async Task SnapshotAsync(string name)
+        private async Task SnapshotAsync(string name, Grid? target = null)
         {
+            var surface = target ?? RootGrid;
             await Task.Delay(500);
             var frame = new RenderTargetBitmap();
             // Desktop acrylic is composed outside XAML. Use a solid theme fallback for captures.
-            var original = RootGrid.Background;
+            var original = surface.Background;
             try
             {
-                RootGrid.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(
-                    RootGrid.ActualTheme == ElementTheme.Dark ? Windows.UI.Color.FromArgb(255, 32, 32, 32)
+                surface.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(
+                    surface.ActualTheme == ElementTheme.Dark ? Windows.UI.Color.FromArgb(255, 32, 32, 32)
                                                             : Windows.UI.Color.FromArgb(255, 243, 243, 243));
-                await frame.RenderAsync(RootGrid);
+                await frame.RenderAsync(surface);
             }
-            finally { RootGrid.Background = original; }
+            finally { surface.Background = original; }
             using var output = File.Create(Path.Combine(AppEnvironment.LocalAppData, name + ".png"));
             using var stream = output.AsRandomAccessStream();
             var png = await Windows.Graphics.Imaging.BitmapEncoder.CreateAsync(
@@ -44,6 +48,110 @@ namespace SweetPotatoManager
                 Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied, (uint)frame.PixelWidth, (uint)frame.PixelHeight,
                 96, 96, System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.ToArray(pixels));
             await png.FlushAsync();
+        }
+
+        private async Task CheckScreensAsync()
+        {
+            var licenses = LicenseWindow.Open(this);
+            await SnapshotAsync("licenses", (Grid)licenses.Content);
+            licenses.CheckDocuments();
+            await SnapshotAsync("acknowledgements", (Grid)licenses.Content);
+            WindowPlacement.Center(licenses, 540, 365);
+            await Task.Delay(400);
+            licenses.CheckCompact();
+            await SnapshotAsync("licenses-compact", (Grid)licenses.Content);
+            licenses.Close();
+            Record("license catalog and Markdown");
+            var update = new ManagerUpdateWindow(_context, true);
+            update.Present(this, false);
+            WindowPlacement.Center(update, 620, 385);
+            await SnapshotAsync("update-compact", (Grid)update.Content);
+            update.CheckButtons();
+            WindowPlacement.Center(update, 515, 370);
+            await SnapshotAsync("update-stacked", (Grid)update.Content);
+            update.CheckButtons();
+            update.Close();
+            var import = new ModpackImportWindow(_context.State.ClientPath);
+            import.Activate();
+            WindowPlacement.Center(import, 655, 400);
+            await SnapshotAsync("import-short", (Grid)import.Content);
+            await import.CheckImport();
+            await SnapshotAsync("import-bottom", (Grid)import.Content);
+            import.Close();
+            foreach (var (width, height, tag) in new[] {
+                (1024, 565, "history"), (854, 435, "client"), (680, 360, "crash"),
+                (557, 420, "install"), (610, 379, "content"), (565, 372, "home") })
+            {
+                ResizeAndCenter(width, height);
+                Navigate(tag);
+                await Task.Delay(450);
+                await SnapshotAsync(tag + "-short");
+                if (ContentFrame.Content is not Page page || !page.IsLoaded) throw new Exception(tag + " not loaded");
+                if (page.FindName("Viewport") is ScrollViewer { Content: Grid body } viewport)
+                {
+                    if (body.RowDefinitions.Single(r => r.Height.IsStar).ActualHeight < 135)
+                        throw new Exception(tag + " list squeezed out");
+                    viewport.ChangeView(null, viewport.ScrollableHeight, null, true);
+                    await SnapshotAsync(tag + "-bottom");
+                }
+                if (page is GameOptionsPage categories)
+                {
+                    await categories.CheckSmallContent();
+                    await SnapshotAsync("saves-short");
+                }
+                if (page is OverviewPage overview) overview.CheckActions();
+                if (tag == "install")
+                {
+                    ((GameSettingsPage)page).CheckInstall();
+                    await SnapshotAsync("install-actions");
+                }
+                Record($"{tag} {RootGrid.ActualWidth}x{RootGrid.ActualHeight}");
+            }
+            var dialog = new ContentDialog
+            {
+                XamlRoot = RootGrid.XamlRoot, Title = "检查长文本对话框",
+                Content = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = new string('测', 900) },
+                PrimaryButtonText = "继续安装", SecondaryButtonText = "查看详情", CloseButtonText = "取消"
+            };
+            var operation = dialog.ShowAsync();
+            await Task.Delay(500);
+            try
+            {
+                var controls = new[] { "PrimaryButton", "SecondaryButton", "CloseButton" }
+                    .Select(name => Descendants(dialog).OfType<Button>().Single(b => b.Name == name)).ToArray();
+                CheckBounds(dialog.XamlRoot.Content, controls);
+            }
+            finally { dialog.Hide(); }
+            await operation;
+            Record("long dialog and commands");
+            ResizeAndCenter(1280, 820);
+            await Task.Delay(500);
+        }
+
+        static IEnumerable<DependencyObject> Descendants(DependencyObject obj)
+        {
+            for (int i = 0; i < Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(obj); i++)
+            {
+                var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(obj, i);
+                yield return child;
+                foreach (var next in Descendants(child)) yield return next;
+            }
+        }
+
+        internal static void CheckBounds(UIElement parent, params FrameworkElement[] commands)
+        {
+            var boxes = new List<Windows.Foundation.Rect>();
+            foreach (var c in commands.Where(c => c.Visibility == Visibility.Visible))
+            {
+                var box = c.TransformToVisual(parent).TransformBounds(new(0, 0, c.ActualWidth, c.ActualHeight));
+                if (box.Width < 20 || box.Height < 16 || box.Left < -1 || box.Top < -1 ||
+                    box.Right > parent.ActualSize.X + 1 || box.Bottom > parent.ActualSize.Y + 1 ||
+                    boxes.Any(b => b.Right > box.Left + 1 && b.Left < box.Right - 1 && b.Top < box.Bottom - 1 && b.Bottom > box.Top + 1))
+                    throw new Exception($"{c.Name} overlaps or exceeds viewport {parent.ActualSize}: {box}");
+                if (c is Button && Descendants(c).OfType<TextBlock>().Any(t => t.ActualWidth > 0 && t.IsTextTrimmed))
+                    throw new Exception(c.Name + " has a truncated button label");
+                boxes.Add(box);
+            }
         }
 
         private async Task CheckSettingsAsync()
@@ -113,6 +221,7 @@ namespace SweetPotatoManager
                 Application.Current.UnhandledException += (_, args) => Record(args.Message + " " + args.Exception);
                 ContentFrame.NavigationFailed += (_, args) => Record(args.SourcePageType.Name + " " + args.Exception);
                 await CheckSettingsAsync();
+                await CheckScreensAsync();
                 for (int i = 0; i < 3; i++)
                 {
                     var page = (OverviewPage)ContentFrame.Content;
@@ -162,11 +271,102 @@ namespace SweetPotatoManager.Services
 
 namespace SweetPotatoManager.Views
 {
+    public sealed partial class ModpackImportWindow
+    {
+        internal Task CheckImport() => ((ModpackImportPage)RootFrame.Content).CheckShortPage();
+    }
+
+    public sealed partial class ModpackImportPage
+    {
+        internal async Task CheckShortPage()
+        {
+            MainWindow.CheckBounds((Grid)Viewport.Content, PickButton, ReloadButton, ApplyButton);
+            if (ChangeList.ActualHeight < 110) throw new Exception("No room for import preview");
+            Viewport.ChangeView(null, Viewport.ScrollableHeight, null, true);
+            await Task.Delay(250);
+            MainWindow.CheckBounds(Viewport, ApplyButton);
+        }
+    }
+
+    public sealed partial class ManagerUpdateWindow
+    {
+        internal void CheckButtons() => MainWindow.CheckBounds(Layout, Primary, Later, Defer);
+    }
+
+    public sealed partial class GameOptionsPage
+    {
+        internal async Task CheckSmallContent()
+        {
+            ((GameContentFilesPage)ContentFrame.Content).CheckToolbar();
+            CompactCategories.SelectedIndex = 2;
+            await Task.Delay(350);
+            ((GameContentSavesPage)ContentFrame.Content).CheckToolbar();
+        }
+    }
+
+    public sealed partial class GameContentSavesPage
+    {
+        internal void CheckToolbar() => MainWindow.CheckBounds((Grid)Viewport.Content,
+            RestoreAnyButton, OpenSavesButton, OpenBackupsButton, RefreshButton);
+    }
+
+    public sealed partial class GameContentFilesPage
+    {
+        internal void CheckToolbar()
+        {
+            if (SearchBox.ActualWidth < 155 || FilesList.ActualHeight < 140)
+                throw new Exception("Content search or list squeezed out");
+            MainWindow.CheckBounds((Grid)Viewport.Content, SearchBox, FilterBox, RefreshButton, OpenFolderButton, ConfigEditorButton);
+        }
+    }
+
+    public sealed partial class OverviewPage
+    {
+        internal void CheckActions() => MainWindow.CheckBounds(Surface, Replay, RefreshBanner, Appearance, Play);
+    }
+
+    public sealed partial class LicenseWindow
+    {
+        internal void CheckDocuments()
+        {
+            ToggleReferences(References, new RoutedEventArgs());
+            if (Projects.Visibility != Visibility.Collapsed) throw new Exception("Cannot collapse references");
+            ToggleReferences(References, new RoutedEventArgs());
+            if (Projects.Children.Count < 4 || Heading.Text != "开源许可证" ||
+                !_items.Keys.Any(d => d.Name == "PowerToys" && d.Repository?.Host == "github.com"))
+                throw new Exception("License list or link missing");
+            _items.Single(p => p.Key.Name == "贡献者").Value.IsChecked = true;
+            if (!Body.Children.OfType<Grid>().Any() || !Body.Children.OfType<TextBlock>().Any(t => t.FontSize >= 21))
+                throw new Exception("Markdown layout missing");
+        }
+
+        internal void CheckCompact()
+        {
+            if (Reader.DisplayMode != SplitViewDisplayMode.Overlay || Reader.IsPaneOpen)
+                throw new Exception("Compact navigation");
+            OpenDocument("licenses/PowerToys.txt");
+            if (Heading.Text != "PowerToys" || !Subtitle.Text.Contains("MIT")) throw new Exception("License jump");
+            ShowDirectory(this, null!);
+        }
+    }
+
     public sealed partial class GameSettingsPage
     {
+        internal void CheckInstall() => ((InstallPage)StartFrame.Content).CheckButtons();
+
         internal void CheckSizeControls() => ((LaunchPage)StartFrame.Content).CheckSizeControls();
         internal void CheckJava() => ((LaunchPage)StartFrame.Content).CheckJava();
         internal void CheckSession() => ((LaunchPage)StartFrame.Content).CheckSession(PageScroll);
+    }
+
+    public sealed partial class InstallPage
+    {
+        internal void CheckButtons()
+        {
+            MainWindow.CheckBounds(PathCard, InstallButton, SelectButton, BrowseButton, PathBox);
+            if (Grid.GetRow(CurrentCard) != 1) throw new Exception("Install cards must stack");
+            InstallButton.StartBringIntoView();
+        }
     }
 
     public sealed partial class LaunchPage

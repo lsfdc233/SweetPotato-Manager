@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 LiSFeDCo_ (lsfdc233)
+// SPDX-License-Identifier: GPL-3.0-only
+
 // The application session, history, proxy orchestration, and account stores are linked
 // unchanged. Only OS network operations, UI dispatch, and notifications are replaced.
 using System.Diagnostics;
