@@ -14,13 +14,13 @@ Project Founder & Maintainer | 项目发起人及维护者
 
 ## Contributors | 项目贡献者
 
-[![Contributors](https://contrib.rocks/image?repo=lsfdc233/SweetPotato-Manager)](https://github.com/lsfdc233/SweetPotato-Manager/graphs/contributors)
+[![Contributors](https://contrib.rocks/image?repo=lsfdc233/SweetPotatoClient-Manager)](https://github.com/lsfdc233/SweetPotatoClient-Manager/graphs/contributors)
 
 感谢所有参与代码开发、功能实现、问题修复、代码审查、软件测试、文档编写及项目维护的贡献者。
 
 Thanks to all contributors involved in software development, feature implementation, bug fixes, code reviews, testing, documentation, and project maintenance.
 
-[View all contributors | 查看全部贡献者](https://github.com/lsfdc233/SweetPotato-Manager/graphs/contributors)
+[View all contributors | 查看全部贡献者](https://github.com/lsfdc233/SweetPotatoClient-Manager/graphs/contributors)
 
 ## Open Source Acknowledgements | 开源项目鸣谢
 
@@ -34,6 +34,7 @@ SweetPotato-Manager benefits from the technical references, implementation appro
 | [PCL-CE](https://github.com/PCL-Community/PCL-CE) | Apache-2.0 |
 | [Tailscale](https://github.com/tailscale/tailscale) | BSD-3-Clause |
 | SukiSU | GNU GPL |
+| [Microsoft PowerToys](https://github.com/microsoft/PowerToys) | [MIT](licenses/PowerToys.txt) |
 
 特别感谢龙腾猫跃及 PCL-CE 社区。资源索引和安装步骤参考了 PCL-CE 的少量实现。
 
@@ -42,6 +43,10 @@ Special thanks to the creator of PCL and the PCL-CE community for their resource
 特别感谢 SukiSU 为本项目贡献者展示板块提供的视觉设计灵感。
 
 Special thanks to SukiSU for inspiring the visual design of the contributors section.
+
+设置分组、响应式操作行和标题栏搜索参考了 Microsoft PowerToys 的 [Settings UI](https://github.com/microsoft/PowerToys/tree/main/src/settings-ui)。
+
+Thanks to the Microsoft PowerToys team for inspiring the grouped settings, responsive controls, and title bar search suggestions.
 
 ## Community | 社区鸣谢
 

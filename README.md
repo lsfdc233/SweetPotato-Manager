@@ -110,10 +110,13 @@ SweetPotatoClient 的 Windows 原生管理器，基于 WinUI 3、C# 与 .NET 构
 | [PCL-CE](https://github.com/PCL-Community/PCL-CE) | Apache-2.0 |
 | [Tailscale](https://github.com/tailscale/tailscale) | BSD-3-Clause |
 | SukiSU | GNU GPL |
+| [Microsoft PowerToys](https://github.com/microsoft/PowerToys) | [MIT](licenses/PowerToys.txt) |
 
 特别感谢龙腾猫跃及 PCL-CE 社区。资源索引和安装步骤参考了 PCL-CE 的少量实现。
 
 本项目贡献者展示板块的视觉设计灵感来源于 SukiSU。
+
+设置分组、响应式操作行和标题栏搜索参考了 Microsoft PowerToys 的 [Settings UI](https://github.com/microsoft/PowerToys/tree/main/src/settings-ui)。详见[界面设计与实现](docs/DESIGN.md)。
 
 SweetPotato-Manager 为独立开发的开源项目，与上述项目及其开发团队不存在官方隶属、认可或赞助关系。
 
