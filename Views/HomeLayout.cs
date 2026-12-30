@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using SweetPotatoManager.Services;
@@ -186,17 +187,13 @@ public sealed partial class OverviewPage
         var panel = new Grid { RowSpacing = 4 };
         panel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         panel.RowDefinitions.Add(new RowDefinition());
-        var label = Label(title, small ? 13 : 15, true);
-        FrameworkElement heading = small ? label : Row(new FontIcon
-        {
-            FontFamily = IconPack.Family, Glyph = glyph,
-            FontSize = 16,
-            Foreground = ActualTheme == ElementTheme.Dark ? Color(0x83c4ff) : Color(0x075fb8)
-        }, label);
+        var label = Label(title, small ? 13 : 16, true);
+        AutomationProperties.SetHeadingLevel(label, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+        FrameworkElement heading = small ? label : Row(IconPack.Create(glyph, 16), label);
         var extra = Editing ? Btn($"{tile.Columns}×{tile.Rows}", () => TileMenu(tile.Key), hint: "编辑" + title + "尺寸与位置") : TileAction(tile);
         if (extra is Button size && Editing) { size.Padding = new Thickness(5, 2, 5, 2); size.FontSize = 13; }
         var header = extra == null ? heading : Pair(heading, extra);
-        header.MinHeight = 32;
+        header.MinHeight = tile.Rows == 1 || small ? 32 : 44;
         panel.Children.Add(header);
         var content = TileContent(tile);
         content.IsHitTestVisible = !Editing;
@@ -206,9 +203,7 @@ public sealed partial class OverviewPage
         var card = new Border
         {
             Child = panel,
-            CornerRadius = new CornerRadius(12),
-            BorderThickness = new Thickness(1),
-            Style = (Style)Resources["HomeTileSurface"],
+            Style = (Style)Application.Current.Resources["CardSurface"],
             Padding = new Thickness(pad, tile.Rows == 1 ? 6 : 12, pad, tile.Rows == 1 ? 6 : 12)
         };
         if (Editing)

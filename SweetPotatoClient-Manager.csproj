@@ -20,11 +20,11 @@
     <LangVersion>latest</LangVersion>
     <ApplicationIcon>icon.ico</ApplicationIcon>
     <AssemblyName>SweetPotato Manager</AssemblyName>
-    <Version>0.4.1</Version>
+    <Version>0.4.2</Version>
     <ContributorDir>$(MSBuildProjectDirectory)\obj\$(Configuration)\contributors</ContributorDir>
-    <FileVersion>0.4.1.4171</FileVersion>
-    <AssemblyVersion>0.4.1.0</AssemblyVersion>
-    <InformationalVersion>v0.4.1-04171</InformationalVersion>
+    <FileVersion>0.4.2.4223</FileVersion>
+    <AssemblyVersion>0.4.2.0</AssemblyVersion>
+    <InformationalVersion>v0.4.2-04223</InformationalVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK.Base" Version="1.8.251216001" />

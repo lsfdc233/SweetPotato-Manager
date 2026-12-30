@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using SweetPotatoManager.Views;
 using SweetPotatoManager.Services;
 using Windows.Graphics;
@@ -172,23 +173,46 @@ public sealed partial class MainWindow
         ("游戏设置 › Mod 配置", "config", "配置文件"),
     ];
 
-    private IEnumerable<(string Label, string Tag)> Matches(string query)
+    private sealed record Suggestion(string Label, string Tag, string Glyph, FontFamily Font)
+    {
+        public string Title => Label.Split(" › ").Last();
+        public string Location
+        {
+            get
+            {
+                if (Tag.Length == 0) return "请换个关键词";
+                int index = Label.LastIndexOf(" › ", StringComparison.Ordinal);
+                return index < 0 ? "页面" : Label[..index];
+            }
+        }
+        public override string ToString() => Label;
+    }
+
+    private static Suggestion SettingSuggestion(string label, string tag) => new(label, tag, tag switch
+    {
+        "java" => "\uF110", "fullscreen" => "\uE7F4", "size" => "\uF111",
+        "identity" => "\uE77B", "proxy" => "\uE968", "session" => "\uE8A5",
+        "config" => "\uE74C", "memory" => "\uF112", _ => "\uF113"
+    }, IconPack.Family);
+
+    private IEnumerable<Suggestion> Matches(string query)
     {
         var term = query.Trim();
         if (term.Length == 0) yield break;
         bool Has(string value) => value.Contains(term, StringComparison.OrdinalIgnoreCase);
         foreach (var item in NavView.MenuItems.OfType<NavigationViewItem>())
-            if (item.IsEnabled && item.Tag is string tag && item.Content?.ToString() is string title &&
+            if (item.IsEnabled && item.Visibility == Visibility.Visible && item.Icon is FontIcon icon &&
+                item.Tag is string tag && item.Content?.ToString() is string title &&
                 (Has(title) || Has(tag) || tag == "history" && Has("创建备份") ||
                  tag == "crash" && Has("报告 崩溃分析 PCL 错误日志 ZIP Java Mixin 模组依赖 内存") ||
                  tag == "content" && Has("资源包 光影 世界 截图 模组")))
-                yield return (title, tag);
+                yield return new(title, tag, icon.Glyph, icon.FontFamily);
         foreach (var item in SettingTargets)
-            if (Has(item.Label) || Has(item.Keywords)) yield return (item.Label, item.Tag);
+            if (Has(item.Label) || Has(item.Keywords)) yield return SettingSuggestion(item.Label, item.Tag);
         foreach (var option in GameContentOptions.Catalog.SelectMany(group => group.Options))
         {
             var label = $"启动设置 › Minecraft › {option.Label} · {option.Key}";
-            if (Has(label)) yield return (label, "option:" + option.Key);
+            if (Has(label)) yield return SettingSuggestion(label, "option:" + option.Key);
         }
     }
 
@@ -199,17 +223,17 @@ public sealed partial class MainWindow
         if (_syncSearch || _scope == null || args.Reason != AutoSuggestionBoxTextChangeReason.UserInput) return;
         _scope.Text = sender.Text;
         if (!NavigationSearch) return;
-        var labels = Matches(sender.Text).Select(x => x.Label).ToArray();
-        sender.ItemsSource = labels.Length == 0 && !string.IsNullOrWhiteSpace(sender.Text) ? new[] { NoMatch } : labels;
+        var suggestions = Matches(sender.Text).ToArray();
+        sender.ItemsSource = suggestions.Length == 0 && !string.IsNullOrWhiteSpace(sender.Text)
+            ? new Suggestion[] { new("没有匹配的功能或设置", "", "\uE721", IconPack.Family) } : suggestions;
     }
 
     private void SearchSubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
     {
         if (!NavigationSearch || _scope == null) return;
-        var text = args.ChosenSuggestion as string ?? args.QueryText.Trim();
-        if (text.Length == 0) return;
-        var match = Matches(text).FirstOrDefault();
-        if (match.Tag == null) { ShowInfo(NoMatch); return; }
+        if (args.ChosenSuggestion == null && string.IsNullOrWhiteSpace(args.QueryText)) return;
+        var match = args.ChosenSuggestion as Suggestion ?? Matches(args.QueryText).FirstOrDefault();
+        if (string.IsNullOrEmpty(match?.Tag)) { ShowInfo(NoMatch); return; }
         _scope.Text = "";
         sender.ItemsSource = null;
         Navigate(match.Tag);

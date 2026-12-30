@@ -32,6 +32,8 @@ public sealed partial class GameSettingsPage
         var install = section == "install" && !_context.SessionActive;
         _pendingKey = section.StartsWith("option:") ? section[7..] : null;
         _jumpToCommon = section == "common";
+        // Keep long forms readable, but let the two-pane mod editor use the full window.
+        SettingsLayout.MaxWidth = Common ? (double)Application.Current.Resources["SettingsPageWidth"] + 54 : double.PositiveInfinity;
         StartFrame.Visibility = Common ? Visibility.Visible : Visibility.Collapsed;
         ConfigPane.Visibility = install ? Visibility.Collapsed : Visibility.Visible;
         CommonJump.Visibility = AllFields.Visibility = Common && !install ? Visibility.Visible : Visibility.Collapsed;
@@ -46,11 +48,7 @@ public sealed partial class GameSettingsPage
             var type = install ? typeof(InstallPage) : typeof(LaunchPage);
             if (StartFrame.Content?.GetType() != type) StartFrame.Navigate(type);
             StartFrame.BackStack.Clear();
-            if (StartFrame.Content is LaunchPage launch)
-            {
-                if (section == "session") launch.FocusSession();
-                else launch.FocusSetting(section);
-            }
+            if (StartFrame.Content is LaunchPage launch) _ = launch.FocusSettingAsync(section, PageScroll);
         }
         RefreshDraftStatus();
         if (install) return;

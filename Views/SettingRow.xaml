@@ -1,0 +1,26 @@
+<UserControl
+    x:Class="SweetPotatoManager.Views.SettingRow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    IsTabStop="False" HorizontalContentAlignment="Stretch">
+    <Border x:Name="Surface" MinHeight="68" Style="{StaticResource CardSurface}">
+        <Grid x:Name="Layout" ColumnSpacing="16" SizeChanged="LayoutChanged" VerticalAlignment="Center">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="20"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <FontIcon x:Name="Symbol" FontSize="20" AutomationProperties.AccessibilityView="Raw"/>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <TextBlock x:Name="Title" TextWrapping="Wrap"/>
+                <TextBlock x:Name="Hint" Style="{StaticResource RowCaption}" Visibility="Collapsed"/>
+            </StackPanel>
+            <ContentPresenter x:Name="Slot" SizeChanged="LayoutChanged" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right"
+                              HorizontalContentAlignment="Stretch" Visibility="Collapsed"/>
+        </Grid>
+    </Border>
+</UserControl>

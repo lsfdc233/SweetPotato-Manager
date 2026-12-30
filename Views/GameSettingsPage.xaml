@@ -24,7 +24,7 @@
         <SolidColorBrush x:Key="ConfigFieldHighlightFill" Color="#260078D7"/>
         <SolidColorBrush x:Key="ConfigFieldHighlightStroke" Color="#CC0078D7"/>
     </Page.Resources>
-    <Grid Padding="24,16,24,20" RowSpacing="8" Background="Transparent">
+    <Grid x:Name="SettingsLayout" Padding="20,16,20,20" RowSpacing="8" Background="Transparent">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>

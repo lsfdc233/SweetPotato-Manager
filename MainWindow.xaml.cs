@@ -86,12 +86,7 @@ public sealed partial class MainWindow : Window
         _ = BannerArtwork.RefreshAsync(startup: true);
         InputFocus.Attach(RootGrid, ContentFrame);
 
-        RootGrid.SizeChanged += (_, e) =>
-        {
-            if (_currentTag == "home" && (e.NewSize.Width < 1200) != (e.PreviousSize.Width < 1200))
-                HomePane();
-            if (_currentTag is "settings" or "content") SetSettingsPane();
-        };
+        RootGrid.SizeChanged += (_, _) => AdaptPane();
         _justUpdated = ManagerContext.ConfirmStartup();
         Closed += (_, _) => _updateWindow?.Close();
         // 已有配置时在激活窗口前发起检查，首次运行先让用户完成迁移。
@@ -477,19 +472,20 @@ public sealed partial class MainWindow : Window
     }
     internal Grid HomeOverlay => RootGrid;
 
-    private void SetSettingsPane()
+    private void AdaptPane()
     {
-        var narrow = RootGrid.ActualWidth < 1100;
-        var mode = narrow ? NavigationViewPaneDisplayMode.LeftCompact : NavigationViewPaneDisplayMode.Left;
+        if (InstallLocked || RootGrid.ActualWidth <= 0) return;
+        // The board and two-pane editors need room for more than one column.
+        var threshold = _currentTag switch
+        {
+            "home" => 1200,
+            "settings" or "content" => 1100,
+            _ => 1007
+        };
+        bool compact = _currentTag is "client" or "history" || RootGrid.ActualWidth < threshold;
+        var mode = compact ? NavigationViewPaneDisplayMode.LeftCompact : NavigationViewPaneDisplayMode.Left;
         if (NavView.PaneDisplayMode == mode) return;
         NavView.PaneDisplayMode = mode;
-        NavView.IsPaneOpen = !narrow;
-    }
-
-    private void HomePane()
-    {
-        bool compact = RootGrid.ActualWidth is > 0 and < 1200;
-        NavView.PaneDisplayMode = compact ? NavigationViewPaneDisplayMode.LeftCompact : NavigationViewPaneDisplayMode.Left;
         NavView.IsPaneOpen = !compact;
     }
 
@@ -609,10 +605,7 @@ public sealed partial class MainWindow : Window
         // Keep the list wide enough for the item, state and actions at desktop scaling.
         var updates = tag is "client" or "history";
         if (!updates && !_context.State.Busy) ResetUpdatePages();
-        NavView.PaneDisplayMode = updates ? NavigationViewPaneDisplayMode.LeftCompact : NavigationViewPaneDisplayMode.Left;
-        NavView.IsPaneOpen = !updates;
-        if (tag == "home") HomePane();
-        if (tag is "settings" or "content") SetSettingsPane();
+        AdaptPane();
         ContentFrame.Navigate(pageType, tag == "client" ? (object?)_restore : tag == "history" ? (_homeBackup ? (object)true : _versionPath) : null);
         if (ContentFrame.Content is GameSettingsPage page) _settingsPage = page;
         if (updates && ContentFrame.Content is Page current && !_updatePages.Contains(current))

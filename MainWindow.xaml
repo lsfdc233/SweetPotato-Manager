@@ -25,6 +25,18 @@
             <AutoSuggestBox x:Name="WindowSearch" Width="460" VerticalAlignment="Center" HorizontalAlignment="Center"
                             UpdateTextOnSelect="False" PlaceholderText="搜索管理器功能"
                             TextChanged="SearchEdited" QuerySubmitted="SearchSubmitted" PreviewKeyDown="SearchKeyDown">
+                <AutoSuggestBox.ItemTemplate>
+                    <DataTemplate>
+                        <Grid ColumnSpacing="12" Padding="4,6" AutomationProperties.Name="{Binding Label}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="20"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <FontIcon Glyph="{Binding Glyph}" FontFamily="{Binding Font}" FontSize="16" AutomationProperties.AccessibilityView="Raw"/>
+                            <StackPanel Grid.Column="1" Spacing="2">
+                                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding Location}" Style="{StaticResource RowCaption}"/>
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </AutoSuggestBox.ItemTemplate>
                 <AutoSuggestBox.QueryIcon><FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE721;" FontSize="16"/></AutoSuggestBox.QueryIcon>
             </AutoSuggestBox>
         </Grid>
@@ -47,6 +59,7 @@
                 <NavigationViewItem Content="历史与恢复" Tag="history">
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xE81C;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
+                <NavigationViewItemSeparator/>
                 <NavigationViewItem Content="游戏设置" Tag="settings">
                     <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE713;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
@@ -56,6 +69,7 @@
                 <NavigationViewItem Content="安装" Tag="install" Visibility="Collapsed">
                     <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE896;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
+                <NavigationViewItemSeparator/>
                 <NavigationViewItem Content="崩溃诊断" Tag="crash">
                     <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xF105;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>

@@ -3,25 +3,9 @@
     x:Class="SweetPotatoManager.Views.LaunchPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:SweetPotatoManager.Views"
     NavigationCacheMode="Required">
-    <Page.Resources>
-        <Style x:Key="GroupTitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="16"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-        </Style>
-        <Style x:Key="SettingsCard" TargetType="Border">
-            <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="Padding" Value="16,12"/>
-            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}"/>
-            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-        </Style>
-        <Style x:Key="Details" TargetType="Expander">
-            <Setter Property="HorizontalAlignment" Value="Stretch"/>
-            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-        </Style>
-    </Page.Resources>
-    <StackPanel Padding="0,8,0,24" Spacing="12">
+    <StackPanel Padding="0,8,0,24" Spacing="{StaticResource SettingsRowSpacing}">
         <Grid ColumnSpacing="12" Margin="0,0,0,4">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
@@ -33,7 +17,7 @@
                 <TextBlock x:Name="PackGlyph" FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Grid>
             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                <TextBlock x:Name="SelectedVersionText" Style="{StaticResource GroupTitle}" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="SelectedVersionText" Style="{StaticResource SubtitleTextBlockStyle}" TextTrimming="CharacterEllipsis"/>
                 <TextBlock x:Name="PlayerText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
             </StackPanel>
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
@@ -56,77 +40,98 @@
                 </Button>
             </StackPanel>
         </Grid>
-        <StackPanel Margin="0,-6">
+        <StackPanel>
             <InfoBar x:Name="LaunchInfo" IsClosable="True" IsOpen="False"/>
             <InfoBar x:Name="SessionLock" IsClosable="False" Title="游戏正在启动或运行" Message="身份、运行环境及客户端目录暂时只读。"/>
         </StackPanel>
-        <Grid>
-            <TextBlock Text="运行环境" Style="{StaticResource GroupTitle}"/>
-            <TextBlock x:Name="RuntimeStatus" Text="自动保存" HorizontalAlignment="Right" VerticalAlignment="Center"
-                       FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.LiveSetting="Polite"/>
+        <Grid Margin="1,24,0,6" ColumnSpacing="12">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <TextBlock Text="运行环境" Style="{StaticResource GroupHeading}" Margin="0"/>
+            <TextBlock x:Name="RuntimeStatus" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
+                       Style="{StaticResource RowCaption}" AutomationProperties.LiveSetting="Polite"/>
         </Grid>
-        <StackPanel Spacing="8">
-            <Border Style="{StaticResource SettingsCard}">
-                <Grid ColumnSpacing="16">
-                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-                    <TextBox x:Name="MemoryInput" Header="最大内存 (MB)" PlaceholderText="512 至 65536"
-                             LostFocus="MemoryLostFocus" KeyDown="MemoryKeyDown"/>
-                    <NumberBox x:Name="InitialMemory" Grid.Column="1" Header="初始内存 (MB，0 为自动)" Minimum="0"
-                               SmallChange="512" SpinButtonPlacementMode="Compact" ValueChanged="AdvancedChanged"/>
-                </Grid>
-            </Border>
-            <Expander x:Name="JavaDetails" Style="{StaticResource Details}">
-                <Expander.Header>
-                    <StackPanel Orientation="Horizontal" Spacing="16">
-                        <TextBlock Text="Java" FontWeight="SemiBold"/>
-                        <TextBlock x:Name="JavaSummary" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                    </StackPanel>
-                </Expander.Header>
-                <StackPanel Spacing="8">
-                    <TextBox x:Name="JavaInput" Header="Java 可执行文件" PlaceholderText="自动选择兼容的 Java" IsReadOnly="True"/>
-                    <TextBlock x:Name="JavaHint" TextWrapping="Wrap" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Content="选择 Java" Click="PickJavaClicked"/>
-                        <Button Content="恢复自动" Click="AutoJavaClicked"/>
-                    </StackPanel>
-                    <TextBox x:Name="ExtraJvmBox" Header="附加 JVM 选项（每行一项，请勿填写凭据）"
-                             PlaceholderText="-Dfile.encoding=UTF-8" AcceptsReturn="True" MinHeight="76"
-                             IsSpellCheckEnabled="False" LostFocus="JvmLostFocus"/>
-                    <HyperlinkButton Content="在 Windows 图形设置中为所选 Java 指定显卡偏好"
-                                     NavigateUri="ms-settings:display-advancedgraphics"/>
+        <local:SettingRow Glyph="&#xEEA0;" Header="最大内存" Description="设置 Java 内存上限，范围为 512 至 65536 MB。">
+            <local:SettingRow.Action>
+                <TextBox x:Name="MemoryInput" Width="180" AutomationProperties.Name="最大内存，单位 MB"
+                         PlaceholderText="512 至 65536" LostFocus="MemoryLostFocus" KeyDown="MemoryKeyDown"/>
+            </local:SettingRow.Action>
+        </local:SettingRow>
+        <local:SettingRow Glyph="&#xF112;" Header="初始内存" Description="启动时分配的内存（MB）。设为 0 由 Java 自动分配。">
+            <local:SettingRow.Action>
+                <NumberBox x:Name="InitialMemory" Width="180" AutomationProperties.Name="初始内存，单位 MB" Minimum="0"
+                           SmallChange="512" SpinButtonPlacementMode="Compact" ValueChanged="AdvancedChanged"/>
+            </local:SettingRow.Action>
+        </local:SettingRow>
+        <Expander x:Name="JavaDetails" Style="{StaticResource SettingsDetails}" AutomationProperties.Name="Java 运行环境">
+            <Expander.Header>
+                <local:SettingRow x:Name="JavaSummary" Glyph="&#xF110;" Header="Java 运行环境" IsExpanderHeader="True"/>
+            </Expander.Header>
+            <StackPanel Spacing="8">
+                <TextBox x:Name="JavaInput" Header="Java 可执行文件" PlaceholderText="自动选择兼容的 Java" IsReadOnly="True"/>
+                <TextBlock x:Name="JavaHint" TextWrapping="Wrap" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="选择 Java" Click="PickJavaClicked"/>
+                    <Button Content="恢复自动" Click="AutoJavaClicked"/>
                 </StackPanel>
-            </Expander>
-            <TextBlock Text="游戏窗口" Style="{StaticResource GroupTitle}" Margin="0,8,0,4"/>
-            <Border Style="{StaticResource SettingsCard}">
-                <Grid ColumnSpacing="16" RowSpacing="8">
-                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                    <ToggleSwitch x:Name="Fullscreen" Header="启动时请求全屏" Toggled="AdvancedToggled"/>
-                    <ToggleSwitch x:Name="OverrideSize" Grid.Column="1" Header="指定窗口尺寸" Toggled="AdvancedToggled"/>
-                    <NumberBox x:Name="GameWidth" Grid.Row="1" Header="宽度 (px)" Minimum="1" ValueChanged="AdvancedChanged"/>
-                    <NumberBox x:Name="GameHeight" Grid.Row="1" Grid.Column="1" Header="高度 (px)" Minimum="1" ValueChanged="AdvancedChanged"/>
-                </Grid>
-            </Border>
-        </StackPanel>
-        <Border Style="{StaticResource SettingsCard}">
-            <Grid ColumnSpacing="16">
+                <TextBox x:Name="ExtraJvmBox" Header="附加 JVM 选项（每行一项，请勿填写凭据）"
+                         PlaceholderText="-Dfile.encoding=UTF-8" AcceptsReturn="True" MinHeight="76"
+                         IsSpellCheckEnabled="False" LostFocus="JvmLostFocus"/>
+                <HyperlinkButton Content="在 Windows 图形设置中为所选 Java 指定显卡偏好"
+                                 NavigateUri="ms-settings:display-advancedgraphics"/>
+            </StackPanel>
+        </Expander>
+        <TextBlock Text="游戏窗口" Style="{StaticResource GroupHeading}"/>
+        <local:SettingRow Glyph="&#xE7F4;" Header="启动时请求全屏">
+            <local:SettingRow.Action>
+                <ToggleSwitch MinWidth="0" x:Name="Fullscreen" AutomationProperties.Name="启动时请求全屏" Toggled="AdvancedToggled"/>
+            </local:SettingRow.Action>
+        </local:SettingRow>
+        <local:SettingRow Glyph="&#xF111;" Header="指定窗口尺寸" Description="关闭后使用游戏的默认窗口尺寸。">
+            <local:SettingRow.Action>
+                <ToggleSwitch MinWidth="0" x:Name="OverrideSize" AutomationProperties.Name="指定窗口尺寸" Toggled="AdvancedToggled"/>
+            </local:SettingRow.Action>
+        </local:SettingRow>
+        <Border x:Name="SizeOptions" Style="{StaticResource CardSurface}" Visibility="Collapsed">
+            <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-                <ToggleSwitch x:Name="ProxyOnStart" Header="随游戏启动网络代理" Toggled="RuntimeToggled"/>
-                <ToggleSwitch x:Name="MinimizeOnStart" Grid.Column="1" Header="窗口出现后最小化管理器" Toggled="RuntimeToggled"/>
+                <NumberBox x:Name="GameWidth" Header="宽度 (px)" Minimum="1" ValueChanged="AdvancedChanged"/>
+                <NumberBox x:Name="GameHeight" Grid.Column="1" Header="高度 (px)" Minimum="1" ValueChanged="AdvancedChanged"/>
             </Grid>
         </Border>
-        <Expander x:Name="PerformanceExpander" Header="系统性能" Style="{StaticResource Details}"
+        <TextBlock Text="启动行为" Style="{StaticResource GroupHeading}"/>
+        <local:SettingRow Glyph="&#xE968;" Header="随游戏启动网络代理">
+            <local:SettingRow.Action>
+                <ToggleSwitch MinWidth="0" x:Name="ProxyOnStart" AutomationProperties.Name="随游戏启动网络代理" Toggled="RuntimeToggled"/>
+            </local:SettingRow.Action>
+        </local:SettingRow>
+        <local:SettingRow Glyph="&#xF108;" Header="游戏窗口出现后最小化管理器">
+            <local:SettingRow.Action>
+                <ToggleSwitch MinWidth="0" x:Name="MinimizeOnStart" AutomationProperties.Name="游戏窗口出现后最小化管理器" Toggled="RuntimeToggled"/>
+            </local:SettingRow.Action>
+        </local:SettingRow>
+        <TextBlock Text="监视与诊断" Style="{StaticResource GroupHeading}"/>
+        <Expander x:Name="PerformanceExpander" AutomationProperties.Name="系统性能" Style="{StaticResource SettingsDetails}"
                   Expanding="MonitorChanged" Collapsed="MonitorChanged">
+            <Expander.Header>
+                <local:SettingRow Glyph="&#xE9D2;" Header="系统性能" Description="查看 CPU 和内存占用情况。" IsExpanderHeader="True"/>
+            </Expander.Header>
             <StackPanel x:Name="PerformanceHost" Spacing="8"/>
         </Expander>
-        <Expander x:Name="SessionExpander" Header="本次运行与日志" Style="{StaticResource Details}"
+        <Expander x:Name="SessionExpander" AutomationProperties.Name="本次运行与日志" Style="{StaticResource SettingsDetails}"
                   Expanding="MonitorChanged" Collapsed="MonitorChanged">
+            <Expander.Header>
+                <local:SettingRow Glyph="&#xE8A5;" Header="本次运行与日志" Description="查看启动耗时、筛选日志或打开崩溃诊断。" IsExpanderHeader="True"/>
+            </Expander.Header>
             <StackPanel Spacing="12">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Content="复制脱敏摘要" Click="CopySessionClicked"/>
-                    <Button Content="崩溃诊断" Click="CrashClicked"/>
-                    <Button Content="打开日志目录" Click="OpenLogsClicked"/>
-                    <Button Content="历史与恢复" Click="SessionHistoryClicked"/>
+                <StackPanel x:Name="SessionActions" Orientation="Horizontal" Spacing="8" SizeChanged="SessionActionsChanged">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="复制脱敏摘要" Click="CopySessionClicked"/>
+                        <Button Content="崩溃诊断" Click="CrashClicked"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="打开日志目录" Click="OpenLogsClicked"/>
+                        <Button Content="历史与恢复" Click="SessionHistoryClicked"/>
+                    </StackPanel>
                 </StackPanel>
                 <TextBlock x:Name="StageTimes" TextWrapping="Wrap" FontSize="12" IsTextSelectionEnabled="True"/>
                 <Grid ColumnSpacing="8">

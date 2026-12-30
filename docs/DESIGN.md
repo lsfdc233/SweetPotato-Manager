@@ -1,4 +1,27 @@
-# 更新和下载、历史与恢复 · WinUI 3 视觉规范
+# 神秘红薯管理器 · WinUI 3 视觉规范
+
+## PowerToys 设计调研与应用 · 04223
+
+参考本地 `Other Projects/PowerToys` 中的 [Microsoft PowerToys](https://github.com/microsoft/PowerToys) 源码。下表中相对路径以 `src/settings-ui/Settings.UI/SettingsXAML/` 为起点。项目继续使用现有 WinUI、主题资源与 Default 图标字体，未引入 PowerToys 二进制、插图或额外运行库。[MIT 许可](../licenses/PowerToys.txt)与参考项目一同列入[鸣谢](../ACKNOWLEDGEMENTS.md)。
+
+| 观察位置 | PowerToys 的做法 | 管理器的取舍 |
+| --- | --- | --- |
+| `Views/ShellPage.xaml`、`Views/SearchResultsPage.xaml` | 48 DIP 标题栏，搜索建议按图标、标题与说明排列。导航在 1007 DIP 切换形态 | 功能搜索把路径放在第二行，选择结果直接使用目标标识。更新页和历史页继续在当前列表内搜索。一般页面在 1007 DIP 下收起侧栏，双栏编辑器和磁贴面板需要更多宽度 |
+| `Controls/SettingsPageControl`、`App.xaml` | 标题与滚动体分开，正文宽度上限 1000 DIP，页边距 20 DIP，模块介绍、设置与帮助分区 | 启动设置、工具和关于页限制阅读宽度。工具和关于页固定标题与操作。多列文件表格与 Mod 编辑器继续使用可用宽度 |
+| `Controls/SettingsGroup`、`Views/GeneralPage.xaml` | 组标题为二级标题，同组卡片相隔 2 DIP，开关紧邻说明，关联选项可展开 | `Views/SettingRow.xaml` 统一图标、标题、说明与操作位。组间留约 24 DIP。尺寸开关只控制宽高项的显示，不清除已填数值。Java 和日志详情沿用原生 Expander |
+| `Views/DashboardPage.xaml`、`src/settings-ui/Settings.UI.Controls/Primitives/Card.xaml` | 仪表盘采用 16 DIP 间隔、44 DIP 标题区和右侧操作。窄窗重排模块 | 首页保留横幅、拖放以及一行磁贴的紧凑标题。较高的卡片放宽标题区，沿用磁贴网格原有的 12 DIP 步距以保证编辑定位 |
+| `Controls/Dashboard/CheckUpdateControl.xaml`、`Controls/UpdateActivityControl.xaml` | 状态徽标与进度互换，保留文字和固定入口 | 更新页在同一图标位显示进度、可用更新或已就绪状态。点击仍打开原有的管理器更新窗口 |
+| `Controls/WelcomeHero`、`Controls/OOBEPageControl.xaml` | 欢迎图以独立场景呈现，监听系统动画偏好与卸载事件。引导页按主题展示说明与操作 | 保留管理器的游戏图片、玩家档案和已有安装引导。普通操作不会重新触发欢迎动画 |
+| `App.xaml`、`Styles/TextBlock.xaml`、`Styles/ListView.xaml` | 主题文字、卡片描边、入场与重新排列过渡按使用场景区分 | 设置使用系统标题与说明样式。动态更新、历史列表不加卡片位移动画，JAR 仍预留标签高度 |
+| `src/settings-ui/Settings.UI.Controls/QuickAccess`、`src/modules/cmdpal/Microsoft.CmdPal.UI/Styles/Settings.xaml` | 快捷操作以图标和名字呈现，命令面板设置采用 4 DIP 间距与独立主题 | 保留首页可编辑的快速访问，普通表单统一采用 Settings UI 的 2 DIP 间距，避免同一窗口混用两套密度 |
+
+### 组件约定与验证
+
+- 切换开关使用系统 ToggleSwitch，打开子界面用按钮，展开更多选项用 Expander。标签与输入控件分开时提供可访问名称。状态用文字说明，颜色只做辅助。
+- `SettingRow` 按行内实际宽度调整布局，控件换行时保留输入值、焦点和事件。单个操作不应抢占标题区域。新图标先检查 `Views/IconPack.cs`，无匹配时回退到系统字形。
+- Windows 交互桌面上执行 `pwsh -NoProfile -File Tests/NavigationSmoke.ps1`。脚本会创建独立配置、测试整合包和临时构建。截图在输出目录的 `profile` 下，桌面亚克力用纯色背景代替。检查搜索定位、宽高设置、窄窗换行、深浅主题、换页和模组标签加载。
+
+## 更新和下载、历史与恢复
 
 ## 1. 视觉主题
 
@@ -12,7 +35,7 @@
 
 ## 3. 排版
 
-采用系统字体。页标题 25、区段标题 16、正文 14、辅助文字 12，单位为有效像素。行内 Git 标题最多两行，详情保留原文与链接。
+采用系统字体。页标题采用系统 Title 样式，卡片标题 16、分组标题与正文 14、辅助文字 12，单位为有效像素。行内 Git 标题最多两行，详情保留原文与链接。
 
 ## 4. 组件
 

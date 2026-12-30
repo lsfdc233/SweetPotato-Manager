@@ -25,10 +25,31 @@
             </Style>
             <ImageBrush x:Key="LandscapeBrush" ImageSource="ms-appx:///Assets/HomeLandscape.png" Stretch="UniformToFill"/>
             <FontFamily x:Key="ManagerIcons">ms-appx:///Assets/IconPacks/Default.ttf#SPCM Default</FontFamily>
-            <Style x:Key="ListPageTitle" TargetType="TextBlock">
-                <Setter Property="FontSize" Value="25"/>
-                <Setter Property="FontWeight" Value="SemiBold"/>
+            <x:Double x:Key="SettingsPageWidth">1000</x:Double>
+            <x:Double x:Key="SettingsRowSpacing">2</x:Double>
+            <Style x:Key="ListPageTitle" TargetType="TextBlock" BasedOn="{StaticResource TitleTextBlockStyle}">
+                <Setter Property="AutomationProperties.HeadingLevel" Value="Level1"/>
                 <Setter Property="TextWrapping" Value="Wrap"/>
+            </Style>
+            <Style x:Key="GroupHeading" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+                <Setter Property="AutomationProperties.HeadingLevel" Value="Level2"/>
+                <Setter Property="TextWrapping" Value="Wrap"/>
+                <Setter Property="Margin" Value="1,24,0,6"/>
+            </Style>
+            <Style x:Key="RowCaption" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/>
+                <Setter Property="TextWrapping" Value="Wrap"/>
+            </Style>
+            <Style x:Key="CardSurface" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}"/>
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="CornerRadius" Value="{StaticResource OverlayCornerRadius}"/>
+                <Setter Property="Padding" Value="16,12"/>
+            </Style>
+            <Style x:Key="SettingsDetails" TargetType="Expander">
+                <Setter Property="HorizontalAlignment" Value="Stretch"/>
+                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             </Style>
             <Style x:Key="ListPageSummary" TargetType="TextBlock">
                 <Setter Property="FontSize" Value="14"/>

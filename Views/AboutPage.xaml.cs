@@ -34,10 +34,10 @@ public sealed partial class AboutPage : Page
             $"客户端：{(string.IsNullOrWhiteSpace(_context.State.ClientPath) ? "未设置" : _context.State.ClientPath)}\n" +
             $"开发人员模式：{(ConfigStore.Current.DeveloperMode ? "已启用" : "未启用")}\n" +
             $"服务器：{ServerLinkService.DisplayUrl(ConfigStore.Current.ServerAddress, ConfigStore.Current.ServerTls)}";
-        ProjectIconsBox.IsChecked = ConfigStore.Current.OnlineProjectIcons;
+        ProjectIconsBox.IsOn = ConfigStore.Current.OnlineProjectIcons;
         _loadingServerSettings = true;
         ServerAddressBox.Text = ConfigStore.Current.ServerAddress;
-        ServerTlsBox.IsChecked = ConfigStore.Current.ServerTls;
+        ServerTlsBox.IsOn = ConfigStore.Current.ServerTls;
         _loadingServerSettings = false;
         UpdateServerPreview();
         if (!string.IsNullOrWhiteSpace(_context.State.Manager.LatestTag))
@@ -48,19 +48,20 @@ public sealed partial class AboutPage : Page
 
     private async void ProjectIconsClicked(object sender, RoutedEventArgs e)
     {
-        try { ConfigStore.Update(c => c.OnlineProjectIcons = ProjectIconsBox.IsChecked == true); }
+        if (ProjectIconsBox.IsOn == ConfigStore.Current.OnlineProjectIcons) return;
+        try { ConfigStore.Update(c => c.OnlineProjectIcons = ProjectIconsBox.IsOn); }
         catch (Exception ex)
         {
-            ProjectIconsBox.IsChecked = ConfigStore.Current.OnlineProjectIcons;
+            ProjectIconsBox.IsOn = ConfigStore.Current.OnlineProjectIcons;
             await UiHelpers.ShowAsync(XamlRoot, "图标设置未保存", ex.Message);
         }
     }
 
     private void UpdateServerPreview()
     {
-        ServerUrlText.Text = "连接地址：" + ServerLinkService.DisplayUrl(ServerAddressBox.Text, ServerTlsBox.IsChecked == true);
+        ServerPreview.Header = "连接地址：" + ServerLinkService.DisplayUrl(ServerAddressBox.Text, ServerTlsBox.IsOn);
         var config = ConfigStore.Current;
-        ServerCookieText.Text = string.IsNullOrWhiteSpace(config.ServerCookie)
+        ServerPreview.Description = string.IsNullOrWhiteSpace(config.ServerCookie)
             ? "Cookie：未登录"
             : $"Cookie 有效期至 {config.ServerCookieExpiresAt}";
     }
@@ -79,7 +80,7 @@ public sealed partial class AboutPage : Page
             return;
         }
         var old = ConfigStore.Current;
-        var tls = ServerTlsBox.IsChecked == true;
+        var tls = ServerTlsBox.IsOn;
         var changed = !string.Equals(old.ServerAddress, address, StringComparison.OrdinalIgnoreCase) || old.ServerTls != tls;
         ConfigStore.Update(c =>
         {

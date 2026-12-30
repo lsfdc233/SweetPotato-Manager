@@ -12,13 +12,16 @@ public sealed partial class LaunchPage : Page
     private bool _perfBuilt;
     private bool _readingRuntime;
     private int _javaRequest;
+    private int _focusRequest;
 
-    internal void FocusSetting(string section)
+    internal async Task FocusSettingAsync(string section, ScrollViewer viewport)
     {
-        if (section == "java") JavaDetails.IsExpanded = true;
+        var request = ++_focusRequest;
+        var panel = section switch { "java" => JavaDetails, "session" => SessionExpander, _ => null };
         Control? target = section switch
         {
             "java" => JavaInput,
+            "session" => LogSearch,
             "memory" => MemoryInput,
             "fullscreen" => Fullscreen,
             "size" => OverrideSize,
@@ -26,11 +29,28 @@ public sealed partial class LaunchPage : Page
             _ => null
         };
         if (target == null) return;
-        DispatcherQueue.TryEnqueue(() =>
+
+        if (panel != null) panel.IsExpanded = true;
+        // Opening a search result can attach a new frame and expand a group in
+        // the same turn. Don't scroll against the previous, shorter extent.
+        await Task.Yield();
+        for (var attempt = 0; attempt < 30; attempt++)
         {
-            target.StartBringIntoView();
-            target.Focus(FocusState.Programmatic);
-        });
+            if (request != _focusRequest || panel is { IsExpanded: false }) return;
+            if (IsLoaded && viewport.IsLoaded && target.IsLoaded && viewport.Content is UIElement body)
+            {
+                viewport.UpdateLayout();
+                if (target.ActualHeight > 0 && (panel == null ||
+                    target.TransformToVisual(panel).TransformPoint(default).Y >= ((SettingRow)panel.Header).ActualHeight))
+                {
+                    target.Focus(FocusState.Programmatic);
+                    var top = (panel ?? target).TransformToVisual(body).TransformPoint(default).Y;
+                    viewport.ChangeView(null, Math.Clamp(top - 40, 0, viewport.ScrollableHeight), null, true);
+                    return;
+                }
+            }
+            await Task.Delay(16);
+        }
     }
 
     private void RuntimeSaved()
@@ -80,7 +100,11 @@ public sealed partial class LaunchPage : Page
     }
 
     private void AdvancedChanged(NumberBox sender, NumberBoxValueChangedEventArgs e) => SaveAdvanced();
-    private void AdvancedToggled(object sender, RoutedEventArgs e) => SaveAdvanced();
+    private void AdvancedToggled(object sender, RoutedEventArgs e)
+    {
+        if (ReferenceEquals(sender, OverrideSize)) SizeOptions.Visibility = OverrideSize.IsOn ? Visibility.Visible : Visibility.Collapsed;
+        SaveAdvanced();
+    }
 
     private bool SaveAdvanced()
     {
@@ -151,7 +175,7 @@ public sealed partial class LaunchPage : Page
     private async void ShowJava(MinecraftVersion? version, string path)
     {
         var request = ++_javaRequest;
-        JavaSummary.Text = JavaHint.Text = version == null ? "选择客户端后可检测 Java。" : "正在检测 Java…";
+        JavaSummary.Description = JavaHint.Text = version == null ? "选择客户端后可检测 Java。" : "正在检测 Java…";
         if (version == null) return;
         try
         {
@@ -166,20 +190,20 @@ public sealed partial class LaunchPage : Page
             if (selection is { Available: true })
             {
                 var mode = string.IsNullOrEmpty(path) ? "自动选择" : "手动指定";
-                JavaSummary.Text = $"{selection.Version} · {selection.Architecture} · {mode}";
+                JavaSummary.Description = $"{selection.Version} · {selection.Architecture} · {mode}";
                 JavaInput.Text = selection.Path;
                 JavaHint.Text = $"{selection.Source} · {selection.Reason}";
             }
             else
             {
-                JavaSummary.Text = "未检测到兼容版本";
+                JavaSummary.Description = "未检测到兼容版本";
                 JavaHint.Text = selection?.Error ?? "请手动选择 Java。";
             }
         }
         catch (Exception ex)
         {
             if (request != _javaRequest) return;
-            JavaSummary.Text = "检测失败";
+            JavaSummary.Description = "检测失败";
             JavaHint.Text = ex.Message;
         }
     }
@@ -197,7 +221,7 @@ public sealed partial class LaunchPage : Page
             SyncLaunch();
             StartPerformance();
         };
-        Unloaded += (_, _) => { _context.GameChanged -= SyncLaunch; StopPerformance(); };
+        Unloaded += (_, _) => { _focusRequest++; _context.GameChanged -= SyncLaunch; StopPerformance(); };
     }
 
     private void RefreshPage()

@@ -243,18 +243,22 @@
             </StackPanel>
             <StackPanel Grid.Row="1">
                 <Button x:Name="ManagerRow" Click="ManagerClicked" Margin="0,8,0,4" Padding="16,11"
-                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" MinHeight="62"
-                        AutomationProperties.Name="检查管理器更新" CornerRadius="8">
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" MinHeight="68"
+                        AutomationProperties.Name="检查管理器更新" CornerRadius="{StaticResource OverlayCornerRadius}">
                     <Grid ColumnSpacing="14">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <FontIcon FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE72C;" FontSize="20"/>
+                        <Grid Width="24" Height="24" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
+                            <FontIcon x:Name="ManagerGlyph" FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE72C;" FontSize="20"/>
+                            <ProgressRing x:Name="ManagerProgress" Width="22" Height="22" IsActive="False"/>
+                            <InfoBadge x:Name="ManagerBadge" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-3,-3,0" Visibility="Collapsed"/>
+                        </Grid>
                         <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                             <TextBlock Text="检查管理器更新"/>
-                            <TextBlock x:Name="ManagerStatus" Style="{StaticResource Hint}" MaxLines="1" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="ManagerStatus" Style="{StaticResource RowCaption}" MaxLines="1" TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
                         <FontIcon Grid.Column="2" FontFamily="{StaticResource ManagerIcons}" Glyph="&#xE76C;" FontSize="14"/>
                     </Grid>

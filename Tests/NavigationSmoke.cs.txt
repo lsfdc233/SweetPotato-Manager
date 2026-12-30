@@ -21,12 +21,98 @@ namespace SweetPotatoManager
             throw new TimeoutException("Page or image did not become ready");
         }
 
+        private async Task SnapshotAsync(string name)
+        {
+            await Task.Delay(500);
+            var frame = new RenderTargetBitmap();
+            // Desktop acrylic is composed outside XAML. Use a solid theme fallback for captures.
+            var original = RootGrid.Background;
+            try
+            {
+                RootGrid.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(
+                    RootGrid.ActualTheme == ElementTheme.Dark ? Windows.UI.Color.FromArgb(255, 32, 32, 32)
+                                                            : Windows.UI.Color.FromArgb(255, 243, 243, 243));
+                await frame.RenderAsync(RootGrid);
+            }
+            finally { RootGrid.Background = original; }
+            using var output = File.Create(Path.Combine(AppEnvironment.LocalAppData, name + ".png"));
+            using var stream = output.AsRandomAccessStream();
+            var png = await Windows.Graphics.Imaging.BitmapEncoder.CreateAsync(
+                Windows.Graphics.Imaging.BitmapEncoder.PngEncoderId, stream);
+            var pixels = await frame.GetPixelsAsync();
+            png.SetPixelData(Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8,
+                Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied, (uint)frame.PixelWidth, (uint)frame.PixelHeight,
+                96, 96, System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.ToArray(pixels));
+            await png.FlushAsync();
+        }
+
+        private async Task CheckSettingsAsync()
+        {
+            RootGrid.RequestedTheme = ElementTheme.Light;
+            await SnapshotAsync("home");
+            var memory = Matches("xmx").Single();
+            if (memory.Tag != "memory" || memory.Location != "启动设置" || string.IsNullOrEmpty(memory.Title))
+                throw new Exception("Missing search breadcrumb");
+            var suggestion = (Grid)WindowSearch.ItemTemplate.LoadContent();
+            suggestion.DataContext = memory;
+            suggestion.Opacity = 0;
+            suggestion.IsHitTestVisible = false;
+            RootGrid.Children.Add(suggestion);
+            try
+            {
+                await Task.Delay(100);
+                var captions = (StackPanel)suggestion.Children[1];
+                if (((TextBlock)captions.Children[0]).Text != memory.Title ||
+                    ((TextBlock)captions.Children[1]).Text != memory.Location ||
+                    ((FontIcon)suggestion.Children[0]).Glyph != memory.Glyph)
+                    throw new Exception("Suggestion template failed to bind");
+            }
+            finally { RootGrid.Children.Remove(suggestion); }
+            Record("search " + memory.Title);
+            Navigate(memory.Tag);
+            await Until(() => ContentFrame.Content is GameSettingsPage { IsLoaded: true });
+            var settings = (GameSettingsPage)ContentFrame.Content;
+            await SnapshotAsync("settings");
+            settings.CheckSizeControls();
+            Navigate("java");
+            await SnapshotAsync("java");
+            settings.CheckJava();
+            Navigate("tools");
+            await Until(() => ContentFrame.Content is ToolsPage { IsLoaded: true });
+            await SnapshotAsync("tools");
+            var tools = (ToolsPage)ContentFrame.Content;
+            tools.CheckLayout(false);
+            RootGrid.RequestedTheme = ElementTheme.Dark;
+            ResizeAndCenter(560, 780);
+            await SnapshotAsync("tools-compact");
+            tools.CheckLayout(true);
+            Navigate("about");
+            await Until(() => ContentFrame.Content is AboutPage { IsLoaded: true });
+            await SnapshotAsync("about-compact");
+            ((AboutPage)ContentFrame.Content).ShowServerSettings();
+            await SnapshotAsync("server-compact");
+            Navigate("launch");
+            await SnapshotAsync("settings-compact");
+            Navigate("session");
+            await SnapshotAsync("session-compact");
+            ((GameSettingsPage)ContentFrame.Content).CheckSession();
+            ResizeAndCenter(1280, 820);
+            RootGrid.RequestedTheme = ElementTheme.Default;
+            Navigate("home");
+            await Until(() => ContentFrame.Content is OverviewPage { IsLoaded: true });
+            await Task.Delay(500);
+            Record("search, settings, tools and about · wide and compact");
+        }
+
         private async void RunSmoke(object sender, RoutedEventArgs e)
         {
             try
             {
                 await Until(() => ContentFrame.Content is OverviewPage { IsLoaded:true } && BannerArtwork.Brush.ImageSource is BitmapImage { UriSource:null });
                 Record("startup");
+                Application.Current.UnhandledException += (_, args) => Record(args.Message + " " + args.Exception);
+                ContentFrame.NavigationFailed += (_, args) => Record(args.SourcePageType.Name + " " + args.Exception);
+                await CheckSettingsAsync();
                 for (int i = 0; i < 3; i++)
                 {
                     var page = (OverviewPage)ContentFrame.Content;
@@ -42,6 +128,7 @@ namespace SweetPotatoManager
                     Navigate("client");
                     await Until(() => ContentFrame.Content is ClientPage { IsLoaded:true } && !_context.State.Busy);
                     var client = (ClientPage)ContentFrame.Content;
+                    client.CheckManagerProgress();
                     Record(await client.CheckRows(i));
                     var task = client.CheckTransfer();
                     if (!_context.State.Busy) throw new Exception("Transfer not started");
@@ -59,13 +146,92 @@ namespace SweetPotatoManager
     }
 }
 
+namespace SweetPotatoManager.Services
+{
+    public sealed partial class ManagerContext
+    {
+        internal void SimulateManagerProgress(bool active)
+        {
+            if (active) _transfer = new CancellationTokenSource();
+            else { _transfer?.Dispose(); _transfer = null; }
+            ManagerDownloading = active;
+            ReportManager(active ? "下载中" : "尚未检查", active ? 42 : 0);
+        }
+    }
+}
+
 namespace SweetPotatoManager.Views
 {
+    public sealed partial class GameSettingsPage
+    {
+        internal void CheckSizeControls() => ((LaunchPage)StartFrame.Content).CheckSizeControls();
+        internal void CheckJava() => ((LaunchPage)StartFrame.Content).CheckJava();
+        internal void CheckSession() => ((LaunchPage)StartFrame.Content).CheckSession(PageScroll);
+    }
+
+    public sealed partial class LaunchPage
+    {
+        internal void CheckSizeControls()
+        {
+            if (MemoryInput.FocusState == FocusState.Unfocused)
+                throw new Exception("Opening settings from search did not focus the memory input");
+            foreach (bool enabled in new[] { true, false })
+            {
+                OverrideSize.IsOn = enabled;
+                if ((SizeOptions.Visibility == Visibility.Visible) != enabled || GameWidth.IsEnabled != enabled ||
+                    GameHeight.IsEnabled != enabled || ConfigStore.Current.OverrideGameSize != enabled)
+                    throw new Exception("Window dimensions out of sync");
+            }
+        }
+
+        internal void CheckSession(ScrollViewer viewport)
+        {
+            var top = LogSearch.TransformToVisual(viewport).TransformPoint(default).Y;
+            if (top < 0 || top + LogSearch.ActualHeight > viewport.ViewportHeight)
+                throw new Exception($"Log search is outside the viewport: {top}/{viewport.ViewportHeight}");
+            if (!SessionExpander.IsExpanded || SessionActions.Orientation != Orientation.Vertical)
+                throw new Exception("Session actions did not wrap");
+        }
+
+        internal void CheckJava()
+        {
+            if (!JavaDetails.IsExpanded || JavaInput.ActualWidth == 0)
+                throw new Exception("Java setting did not expand");
+        }
+    }
+
+    public sealed partial class AboutPage
+    {
+        internal void ShowServerSettings() => ServerPreview.StartBringIntoView();
+    }
+
+    public sealed partial class ToolsPage
+    {
+        internal void CheckLayout(bool stacked)
+        {
+            var action = Connection.Action!;
+            var origin = action.TransformToVisual(Connection).TransformPoint(default);
+            if ((origin.Y > 48) != stacked || origin.X + action.ActualSize.X > Connection.ActualWidth)
+                throw new Exception($"Action bounds {origin} / {Connection.ActualWidth}, expected stacked={stacked}");
+        }
+    }
+
     public sealed partial class ClientPage
     {
+        internal void CheckManagerProgress()
+        {
+            _context.SimulateManagerProgress(true);
+            if (!ManagerProgress.IsActive || ManagerProgress.IsIndeterminate || ManagerProgress.Value != 42 ||
+                ManagerGlyph.Visibility != Visibility.Collapsed)
+                throw new Exception("Missing manager download progress");
+            _context.SimulateManagerProgress(false);
+            if (ManagerProgress.IsActive || ManagerGlyph.Visibility != Visibility.Visible)
+                throw new Exception("Manager progress not reset");
+        }
+
         internal async Task<string> CheckRows(int pass)
         {
-            var jar = Path.Combine(AppEnvironment.LocalAppData, $"fixture{pass}.jar");
+            var jar = Path.Combine(AppEnvironment.LocalAppData, $"fixture{pass}-{Guid.NewGuid():N}.jar");
             using (var zip = ZipFile.Open(jar, ZipArchiveMode.Create))
             {
                 using (var w = new StreamWriter(zip.CreateEntry("fabric.mod.json").Open()))

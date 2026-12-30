@@ -4,17 +4,13 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     NavigationCacheMode="Required">
     <Page.Resources>
-        <Style x:Key="HomeTileSurface" TargetType="Border">
-            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}"/>
-            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}"/>
-        </Style>
         <Style x:Key="QuickPresenter" TargetType="FlyoutPresenter" BasedOn="{StaticResource DefaultFlyoutPresenterStyle}">
             <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}"/>
             <Setter Property="Padding" Value="0"/>
         </Style>
     </Page.Resources>
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto">
-        <StackPanel x:Name="Surface" Padding="24,16,24,32" Spacing="12" MaxWidth="1360"
+        <StackPanel x:Name="Surface" Padding="24,16,24,32" Spacing="16" MaxWidth="1360"
                     SizeChanged="SurfaceChanged">
             <Grid ColumnSpacing="8">
                 <Grid.ColumnDefinitions>

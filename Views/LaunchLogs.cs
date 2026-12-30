@@ -12,12 +12,11 @@ public sealed partial class LaunchPage
     private string[]? _pausedLines;
     private DateTimeOffset? _displayedStart;
 
-    internal void FocusSession() => DispatcherQueue.TryEnqueue(() =>
+    private void SessionActionsChanged(object sender, SizeChangedEventArgs args)
     {
-        SessionExpander.IsExpanded = true;
-        LogSearch.StartBringIntoView();
-        LogSearch.Focus(FocusState.Programmatic);
-    });
+        if (args.NewSize.Width != args.PreviousSize.Width)
+            SessionActions.Orientation = args.NewSize.Width < 490 ? Orientation.Vertical : Orientation.Horizontal;
+    }
 
     private void LogFilterChanged(object sender, TextChangedEventArgs e) => RefreshLaunchLog(true);
     private void LogLevelChanged(object sender, SelectionChangedEventArgs e) => RefreshLaunchLog(true);

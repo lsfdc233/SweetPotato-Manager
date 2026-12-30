@@ -69,6 +69,10 @@ internal static class IconPack
         ["\uF10D"] = "list",
         ["\uF10E"] = "arrow-up-narrow-wide",
         ["\uF10F"] = "minus",
+        ["\uF110"] = "coffee",
+        ["\uF111"] = "monitor-cog",
+        ["\uF112"] = "rocket",
+        ["\uF113"] = "settings-2",
     };
 
     public static FontFamily Family => (FontFamily)Application.Current.Resources["ManagerIcons"];

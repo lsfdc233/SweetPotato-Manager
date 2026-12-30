@@ -33,12 +33,11 @@ public sealed partial class ToolsPage : Page
     private void RefreshPage()
     {
         var config = ConfigStore.Current;
-        DeveloperBox.IsChecked = config.DeveloperMode;
-        DeveloperHint.Text = config.DeveloperMode ? "已启用" : "未启用";
+        DeveloperBox.IsOn = config.DeveloperMode;
         var client = _context.State.Client;
-        PclText.Text = string.IsNullOrWhiteSpace(client.Path)
+        Pcl.Description = string.IsNullOrWhiteSpace(client.Path)
             ? "没有客户端。"
-            : $"PCL 配置：{Path.Combine(client.Path, "PCL", "config.v1.yml")}\n状态：" +
+            : $"{Path.Combine(client.Path, "PCL", "config.v1.yml")}\n状态：" +
               (client.PclReadOnly ? "只读锁定" : client.PclExists ? "已解锁" : "不存在");
         _ = RefreshLogAsync();
     }
@@ -69,9 +68,9 @@ public sealed partial class ToolsPage : Page
 
     private void DeveloperChanged(object sender, RoutedEventArgs e)
     {
-        var enabled = DeveloperBox.IsChecked == true;
+        var enabled = DeveloperBox.IsOn;
+        if (ConfigStore.Current.DeveloperMode == enabled) return;
         ConfigStore.Update(c => c.DeveloperMode = enabled);
-        DeveloperHint.Text = enabled ? "已启用" : "未启用";
     }
 
     private void UnlockClicked(object sender, RoutedEventArgs e) => _context.TogglePcl(false);
@@ -92,7 +91,7 @@ public sealed partial class ToolsPage : Page
         try
         {
             var config = ConfigStore.Current;
-            ProxyLoginText.Text = "Headscale：" + config.ProxyLoginServer;
+            ProxyServer.Description = "Headscale：" + config.ProxyLoginServer;
             var status = await Task.Run(() => _context.Tailscale.GetStatusAsync(token), token);
             if (token.IsCancellationRequested || !IsLoaded || _proxyBusy) return;
             ApplyProxyStatus(status);
@@ -114,8 +113,8 @@ public sealed partial class ToolsPage : Page
         if (!status.Installed || !status.ServiceAvailable || config.ProxyPreferEmbedded)
         {
             var embedded = EmbeddedScaleService.Available;
-            ProxyStateText.Text = embedded ? "内嵌轻量客户端" : "缺少内嵌客户端";
-            ProxyDetailText.Text = embedded ? "使用内嵌 tsnet 客户端" : "缺少内嵌客户端 Assets/spcm-tsnet.exe";
+            Connection.Header = embedded ? "内嵌轻量客户端" : "缺少内嵌客户端";
+            Connection.Description = embedded ? "使用内嵌 tsnet 客户端" : "缺少内嵌客户端 Assets/spcm-tsnet.exe";
             ProxyHeroText.Text = embedded ? "内嵌轻量 tsnet · 无需安装 Tailscale" : "缺少内嵌轻量客户端";
             ProxyEnableButton.Content = "开启内嵌客户端代理";
             ProxyEnableButton.IsEnabled = embedded && !_proxyBusy;
@@ -125,8 +124,8 @@ public sealed partial class ToolsPage : Page
         var sameServer = TailscaleService.IsSameLoginServer(status.ControlUrl, config.ProxyLoginServer);
         if (status.Connected)
         {
-            ProxyStateText.Text = config.ProxyEnabled ? "已开启" : "已连接";
-            ProxyDetailText.Text = $"{status.HostName} · {status.FirstAddress}" +
+            Connection.Header = config.ProxyEnabled ? "已开启" : "已连接";
+            Connection.Description = $"{status.HostName} · {status.FirstAddress}" +
                                    (sameServer ? " · 已连接" : " · 控制服务器不匹配");
             ProxyHeroText.Text = $"Tailscale {status.Version} · {status.BackendState}" +
                                  (sameServer ? " · Headscale 已连接" : "");
@@ -135,8 +134,8 @@ public sealed partial class ToolsPage : Page
             ProxyDisableButton.IsEnabled = !_proxyBusy;
             return;
         }
-        ProxyStateText.Text = string.IsNullOrWhiteSpace(status.BackendState) ? "未连接" : status.BackendState;
-        ProxyDetailText.Text = string.IsNullOrWhiteSpace(status.ControlUrl) ? "未连接" : status.ControlUrl;
+        Connection.Header = string.IsNullOrWhiteSpace(status.BackendState) ? "未连接" : status.BackendState;
+        Connection.Description = string.IsNullOrWhiteSpace(status.ControlUrl) ? "未连接" : status.ControlUrl;
         ProxyHeroText.Text = $"Tailscale {status.Version} · 当前未连接";
         ProxyEnableButton.Content = "开启客户端代理";
         ProxyEnableButton.IsEnabled = !_proxyBusy;
