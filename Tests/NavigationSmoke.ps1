@@ -49,5 +49,7 @@ try {
     if (!$child.WaitForExit(90000)) { throw "Module timeout" }
     if (Test-Path "$profileDir/child-error.txt") { throw (Get-Content "$profileDir/child-error.txt" -Raw) }
     if ($child.ExitCode -ne 0 -or (Get-Content "$module/module-result.log" -Raw) -ne 'PASS') { throw 'Module smoke failed' }
-    Write-Host 'PASS module controls, keyframes, preview and APNG'
+    $definition = Get-Content "$module/festival-star.spfw" -Raw | ConvertFrom-Json
+    if ($definition.id -ne 'sweetpotato:festival-star' -or $definition.stages.Count -notin (1..32)) { throw 'Invalid SPFW sample' }
+    Write-Host 'PASS module controls, keyframes, preview, SPFW and APNG'
 } finally { Pop-Location }

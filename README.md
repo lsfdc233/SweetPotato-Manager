@@ -30,7 +30,7 @@ SweetPotatoClient 的 Windows 原生管理器，基于 WinUI 3、C# 与 .NET 构
 | 历史与恢复 | 查看运行记录与 Mod 组合、创建配置备份、定位历史版本 |
 | 游戏设置 | 管理内存、Java 和高级参数，通过「安装与修复」维护实例 |
 | 崩溃诊断 | 本次运行、导入本地报告、查看异常链与处理建议、打开报告目录 |
-| 工具 | 安装和运行 [WinUI 3 工具模块](docs/modules.md)，包含粒子烟花生成示例 |
+| 工具 | 安装和运行 [WinUI 3 工具模块](docs/modules.md)，粒子烟花支持导出 SweetPotato-Fireworks 的 `.spfw` 定义和 APNG |
 | 关于 | 版本、主/备仓库、贡献者、更新检查 |
 
 ## 页面与设置

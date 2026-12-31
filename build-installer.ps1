@@ -104,6 +104,7 @@ foreach ($person in $contributors) {
     }
 }
 foreach ($file in 'current/SweetPotato Manager.exe','current/Views/CrashPage.xbf','current/Views/ManagerUpdateWindow.xbf',
+    'current/Microsoft.Graphics.Canvas.dll','current/Microsoft.Graphics.Canvas.Interop.dll','current/Assets/IconPacks/Default/GitHub.svg',
     'current/Markdig.dll','current/legal/Markdig.LICENSE.txt','current/Recovery.exe','current/Velopack.dll','current/Assets/spcm-tsnet.exe',
     'current/Views/AboutPage.xbf','current/Assets/IconPacks/Default/refresh-cw.svg','current/Assets/IconPacks/Default/arrow-up-narrow-wide.svg',
     'current/Assets/IconPacks/Default.ttf','current/Assets/IconPacks/Default/Java.png','current/Assets/IconPacks/Default/LICENSE.txt',
@@ -119,7 +120,11 @@ if (!$Unsigned) {
     $private = [Security.Cryptography.RSASignaturePadding]::Pkcs1
     [IO.File]::WriteAllBytes("$index.sig",$rsa.SignData([IO.File]::ReadAllBytes($index),'SHA256',$private))
 }
-$files = Get-ChildItem -LiteralPath $Output -File | Where-Object Name -Match '(\.exe|\.zip|\.nupkg|^releases\.win-x64\.json(\.sig)?)$'
+$modulePath = Join-Path $Output 'Fireworks.zip'
+& ./build-module.ps1 -Output $modulePath
+dotnet run --project Tests/Updates.Tests.csproj -c Release -- --spfw-example (Join-Path $Output 'festival-star.spfw')
+if ($LASTEXITCODE) { throw 'SPFW export failed' }
+$files = Get-ChildItem -LiteralPath $Output -File | Where-Object Name -Match '(\.exe|\.zip|\.spfw|\.nupkg|^releases\.win-x64\.json(\.sig)?)$'
 $files | ForEach-Object { (Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant() + '  ' + $_.Name } |
     Set-Content (Join-Path $Output SHA256SUMS) -Encoding ascii
 if (!$Unsigned) {

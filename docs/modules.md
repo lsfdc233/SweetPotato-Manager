@@ -38,6 +38,26 @@ UUID 是 32 位非零十六进制数，可带标准连字符。安装目录为 `
 - 「生成」播放动画，拖动时间条逐帧预览。保存 JSON 工程可继续编辑。「导出 PNG 动画」输出 1280 × 720、24 fps、从正 Z 方向取景的 APNG，可用支持 APNG 的浏览器播放。静态 PNG 查看器可能只显示第一帧。
 - CPU 处理几何采样与关键帧，Win2D 负责画布绘制及离屏渲染。导出在后台编码。当前通过 `Animation.Sample(seconds)` 提供世界坐标、颜色、亮度和笔刷，可连接其他输出器。
 
+## 导出 SweetPotato-Fireworks
+
+从本版 Release 下载 `Fireworks.zip`，在「工具 → 添加模块」导入。点击「粒子烟花生成 → 示例 → 导出 .spfw」，填写唯一作品 ID（例如 `sweetpotato:festival-star`），选择保存位置。编辑器使用 JSON 作为可编辑工程，`.spfw` 只用于播放。
+
+将定义放到服务端 `config/sweetpotato_fireworks/definitions/` 下。建议按 ID 保存为 `sweetpotato/festival-star.spfw`。管理员可执行以下命令，请将示例中的 0 80 0 换成玩家附近的实际数字坐标。
+
+```text
+/spf reload
+/spf play sweetpotato:festival-star 0 80 0 nearby
+```
+
+导出不连接服务器。多个定义重复使用同一 ID 可能导致旧作品被覆盖或新作品未载入，请为不同作品设置不同 ID。
+
+### 兼容范围
+
+- 使用 UTF-8 JSON、schema 1、compiler ABI 1。世界坐标按每格一方块导出，以第一笔上升路径的起点为原点，没有上升路径时为 (0, 0, 0)。保留 Z 深度，视角旋转和缩放不影响结果。
+- 以 20 刻每秒标记分段和画板边界。导出器在区间内采样，按颜色与画笔分组，在剩余阶段内优先细分较长区间。每组为 `POINT_CLOUD`。上升位移已写入点云，因此 launch 高度为零。游戏端的淡入淡出、分组亮度和近似笔刷会使播放效果与 APNG 有差异。
+- 每份定义最多 32 个阶段，坐标各轴相对原点不能超出 ±128 格。若超限，请减少画板、上升段、同时出现的颜色和画笔，或缩小作品。上升段至少留出一刻。单阶段最多采样 4096 点，每份最多采样 21000 点，以符合 512 KiB 二进制上限。降采样时会在导出结果中提示。
+- 在相邻目录构建 SweetPotato-Fireworks 的 CLI 和 core 后，使用 Java 21 执行 `pwsh -File Tests/SpfwInterop.ps1`。脚本对示例执行 JSON 校验、二进制往返、几何编译和逐刻播放采样。
+
 ## TODO
 
 - [ ] 开放「预览模块仓库」，从 [GitHub 的 models 目录](https://github.com/lsfdc233/SweetPotato-Manager/tree/main/models) 读取模块索引，提供预览、校验及安装。

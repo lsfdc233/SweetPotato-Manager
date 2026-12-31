@@ -1,5 +1,5 @@
 uuid: "24c6e957-698c-46bc-9334-b650b26cc10e"
 name: 粒子烟花生成
-version: "1.0.0"
+version: "1.1.0"
 author: LiSFeDCo_
-description: 在方块坐标系里绘制上升轨迹，用逐秒画板编排粒子绽放，预览并导出 PNG 动画。
+description: 在方块坐标系里绘制上升轨迹，用逐秒画板编排粒子绽放，导出 .spfw 或 PNG 动画。

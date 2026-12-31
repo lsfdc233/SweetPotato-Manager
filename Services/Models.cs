@@ -125,7 +125,7 @@ public static class AppInfo
     /// <summary>运行中的 Manager 由 ConfigStore 同步；测试/独立工具默认使用官方地址。</summary>
     public static string ActiveClientRepository { get; set; } = ClientRepositoryGit;
 
-    public const string Version = "v0.4.2-04231";
+    public const string Version = "v0.4.3-04331";
     public const string ClientRepositoryApi =
         "https://git.lsfstudio.top:21619/api/v1/repos/LiSFeDCo/SweetPotatoClient";
     public const string ClientRepositoryGit =

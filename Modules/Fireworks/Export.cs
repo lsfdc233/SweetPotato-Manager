@@ -34,6 +34,46 @@ public sealed partial class MainWindow
         catch (Exception ex) { await Message("无法打开工程。 " + ex.Message); }
     }
 
+    private string _showId = "sweetpotato:festival-star";
+
+    private async Task SaveSpfw()
+    {
+        if (_busy) return;
+        _busy = true;
+        Pause();
+        string? temp = null;
+        try
+        {
+            var snapshot = Scene.Load(_scene.Serialize());
+            var id = new TextBox { Header = "作品 ID", Text = _showId, MaxLength = 128 };
+            var panel = new StackPanel { Spacing = 12 };
+            panel.Children.Add(id);
+            panel.Children.Add(new TextBlock { TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap,
+                Text = "使用小写命名空间和路径，例如 sweetpotato:festival/star。\n\nSPFW v1 会按时间采样三维点云，以起笔位置为发射原点。没有上升路径时使用画板原点。运动、亮度和笔刷效果与预览略有不同。请另存 JSON 工程以便继续编辑。" });
+            var dialog = new ContentDialog { XamlRoot = _root.XamlRoot, Title = "导出 SweetPotato-Fireworks",
+                Content = panel, PrimaryButtonText = "选择位置", CloseButtonText = "取消" };
+            id.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = Spfw.ValidId(id.Text.Trim());
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+            _showId = id.Text.Trim();
+            var result = await Task.Run(() => Spfw.Create(snapshot, _showId));
+            var picker = new FileSavePicker { SuggestedFileName = _showId.Split(':', '/')[^1] };
+            picker.FileTypeChoices.Add("SweetPotato-Fireworks", new[] { ".spfw" });
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
+            if (await picker.PickSaveFileAsync() is not { } file) return;
+            temp = file.Path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            await File.WriteAllBytesAsync(temp, result.Json);
+            File.Move(temp, file.Path, true);
+            await Message($"已导出 {_showId}\n{result.Stages} 个阶段 · {result.Points} 个粒子 · {result.TotalTicks} 刻" +
+                (result.Reduced ? "\n为满足格式上限，部分点云已降低采样密度。" : "") + $"\n\n{file.Path}");
+        }
+        catch (Exception ex) { await Message("SPFW 导出失败。 " + ex.Message); }
+        finally
+        {
+            _busy = false;
+            if (temp != null) try { File.Delete(temp); } catch (IOException) { }
+        }
+    }
+
     private async Task Save(bool render)
     {
         if (_busy) return;

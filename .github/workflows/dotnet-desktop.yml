@@ -62,6 +62,9 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           ./build.ps1 -Unsigned -VpkPath "$env:RUNNER_TEMP/velo/vpk.exe" -Output "$PWD/dist/check"
           if (Test-Path dist/check/releases.win-x64.json.sig) { throw 'Unexpected release signature' }
+          if (!(Test-Path dist/check/Fireworks.zip)) { throw 'Missing fireworks module' }
+          $sample = Get-Content dist/check/festival-star.spfw -Raw | ConvertFrom-Json
+          if ($sample.id -ne 'sweetpotato:festival-star' -or $sample.stages.Count -notin (1..32)) { throw 'Invalid SPFW sample' }
           $feed = Get-Content dist/check/releases.win-x64.json -Raw | ConvertFrom-Json -AsHashtable
           $pkg = $feed.Assets | Where-Object Type -eq Full
           if ((Get-FileHash "dist/check/$($pkg.FileName)").Hash -ne $pkg.SHA256) { throw 'Bad package hash' }

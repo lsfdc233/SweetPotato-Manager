@@ -3,6 +3,7 @@
 
 using System.IO.Compression;
 using System.Numerics;
+using System.Text.Json;
 using SweetPotatoManager.Services;
 using SweetPotatoModule;
 
@@ -42,6 +43,7 @@ internal static class ModuleTests
         check(Denied() && catalog.Installed().Single() == installed, "UUID collisions never overwrite modules");
 
         var scene = Scene.Example();
+        CheckSpfw(check);
         float duration = scene.LiftTime;
         scene.Split(-1, 0, .45f);
         check(scene.Rise[0].Nodes[^1] == scene.Rise[1].Nodes[0] && Math.Abs(scene.LiftTime - duration) < .001,
@@ -89,5 +91,49 @@ internal static class ModuleTests
         }
         camera.Pitch = camera.Yaw = 0;
         check(camera.Map(origin) == new Vector2(420, 70) && camera.Map(origin + Vector3.UnitZ) == camera.Map(origin), "Front camera faces XY from positive Z");
+    }
+
+    private static void CheckSpfw(Action<bool, string> check)
+    {
+        const string id = "sweetpotato:festival/star";
+        var result = Spfw.Create(Scene.Example(), id);
+        using var doc = JsonDocument.Parse(result.Json);
+        var root = doc.RootElement;
+        var stages = root.GetProperty("stages").EnumerateArray().ToList();
+        check(Spfw.ValidId(id) && !Spfw.ValidId("ns:../file") && !Spfw.ValidId("A:a")
+            && !Spfw.ValidId("ns:con.txt") && !Spfw.ValidId("ns:/name") && !Spfw.ValidId("ns:a//b")
+            && !Spfw.ValidId("ns:" + new string('x', 126)), "SPFW safe namespaced IDs");
+        check(root.GetProperty("schemaVersion").GetInt32() == 1 && root.GetProperty("compilerAbi").GetInt32() == 1
+            && root.GetProperty("id").GetString() == id && root.GetProperty("launch").GetProperty("durationTicks").GetInt32() == 24
+            && stages.Count is > 1 and <= 32 && stages.Max(s => s.GetProperty("startTick").GetInt32()
+                + s.GetProperty("durationTicks").GetInt32()) == 64, "SPFW v1 stage budget and launch timing");
+        check(stages.All(s => s.GetProperty("particleCount").GetInt32() == s.GetProperty("geometry").GetProperty("points").GetArrayLength())
+            && result.Json.SequenceEqual(Spfw.Create(Scene.Example(), id).Json), "SPFW reproducible point counts and sampling");
+        var board = new Scene();
+        board.Frames[0].Add(new() { Shape = Form.Point, Nodes = [new(2, -3, 4)], Color = 0x0102ff });
+        using var single = JsonDocument.Parse(Spfw.Create(board, id).Json);
+        var stage = single.RootElement.GetProperty("stages")[0];
+        var geo = stage.GetProperty("geometry");
+        check(geo.GetProperty("radiusBlocks").GetDouble() == 4 &&
+            geo.GetProperty("points")[0].EnumerateArray().Select(v => v.GetDouble()).SequenceEqual([.5, -.75, 1]) &&
+            stage.GetProperty("colorRamp")[0].GetProperty("rgba").GetString() == "#0102FFFF", "SPFW XYZ scale and RGBA");
+        bool Rejected(Scene project)
+        {
+            try { Spfw.Create(project, id); return false; }
+            catch (InvalidDataException) { return true; }
+        }
+        board.Frames[0][0].Nodes[0] = new(129, 0, 0);
+        check(Rejected(board) && Rejected(new()), "SPFW rejects out-of-range and empty designs");
+        board.Frames[0].Clear();
+        for (uint c = 0; c < 33; c++)
+            board.Frames[0].Add(new() { Shape = Form.Point, Nodes = [Vector3.Zero], Color = c });
+        check(Rejected(board), "SPFW does not silently omit stages");
+        board.Frames[0].Clear();
+        for (uint c = 0; c < 9; c++)
+            board.Frames[0].Add(new() { Shape = Form.Box, Color = c,
+                Nodes = [Vector3.Zero, new(32, 0, 0), new(0, 32, 0), new(0, 0, 32)] });
+        var dense = Spfw.Create(board, id);
+        check(dense.Reduced && dense.Points <= 21000 && dense.Json.Length <= 2097152 &&
+            31 + id.Length + 96 * dense.Stages + 24 * dense.Points <= 524288, "SPFW dense geometry fits canonical and JSON limits");
     }
 }

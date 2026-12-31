@@ -86,6 +86,7 @@ public sealed partial class MainWindow : Window
         Action("FileBar", "示例", () => Reset(Scene.Example()));
         _propertiesButton = Action("RunBar", "属性", () => { _properties = !_properties; Layout(); });
         Accent(Action("RunBar", "生成", Generate, "\uE768"), true);
+        Action("RunBar", "导出 .spfw", () => _ = SaveSpfw(), "\uE943");
         Action("RunBar", "导出 PNG 动画", () => _ = Save(true), "\uE896");
         _back = Action("CameraBar", "返回编辑", () => { LeavePreview(); Refresh(); }, "\uE72B");
         _back.Visibility = Visibility.Collapsed;

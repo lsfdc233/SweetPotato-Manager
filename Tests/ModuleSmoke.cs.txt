@@ -87,9 +87,14 @@ public sealed partial class MainWindow
                 await Task.Delay(400);
                 await Capture(directory, "editor3d");
                 Generate();
-                await Task.Delay(400);
-                if (_time <= 0 || !_timer.IsEnabled) throw new Exception("Playback stalled");
+                if (!_timer.IsEnabled) throw new Exception("Playback did not start");
+                var deadline = System.Diagnostics.Stopwatch.StartNew();
+                while (_time < .1f && _timer.IsEnabled && deadline.Elapsed.TotalSeconds < 5)
+                    await Task.Delay(35);
+                if (_time < .1f || (!_timer.IsEnabled && _time < _animation!.Duration))
+                    throw new Exception($"Playback stalled at {_time}s after {deadline.ElapsedMilliseconds} ms");
                 Pause();
+                await File.WriteAllBytesAsync(Path.Combine(directory, "festival-star.spfw"), Spfw.Create(_scene, "sweetpotato:festival-star").Json);
                 await Task.Run(() => Export(_scene, Path.Combine(directory, "animation.png")));
                 File.WriteAllText(log, "PASS");
             }

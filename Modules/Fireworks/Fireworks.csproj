@@ -11,7 +11,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Fireworks</AssemblyName>
     <RootNamespace>SweetPotatoModule</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Tests/ModuleSmoke.cs.txt" Condition="'$(ModuleSmoke)' == 'true'" Link="ModuleSmoke.cs" />

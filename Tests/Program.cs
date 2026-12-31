@@ -11,6 +11,11 @@ var folder = Directory.CreateTempSubdirectory("sp-test-");
 var root = folder.FullName;
 try
 {
+    if (args is ["--spfw-example", var destination])
+    {
+        File.WriteAllBytes(destination, SweetPotatoModule.Spfw.Create(SweetPotatoModule.Scene.Example(), "sweetpotato:festival-star").Json);
+        return;
+    }
     if (args is ["--diagnose", var file])
     {
         var report = await new ManagerContext().ImportCrashAsync([file], default);
