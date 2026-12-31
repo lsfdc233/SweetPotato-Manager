@@ -26,12 +26,12 @@ public partial class App : Application
     public App()
     {
         InitializeComponent();
-        NotificationService.Initialize();
+        if (!ModuleHost.IsModule) NotificationService.Initialize();
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        _window = new MainWindow();
+        _window = ModuleHost.IsModule ? ModuleHost.CreateWindow() : new MainWindow();
         _window.Activate();
     }
 }

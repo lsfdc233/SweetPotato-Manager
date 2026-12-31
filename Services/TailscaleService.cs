@@ -145,7 +145,7 @@ public sealed class TailscaleService
     {
         var cli = FindExecutable() ?? throw new FileNotFoundException("找不到 Tailscale 客户端");
         var result = await RunAsync(cli, ["down"], 15, CancellationToken.None);
-        if (result.ExitCode != 0) throw new IOException("系统 Tailscale 未能断开，请在工具页检查连接。");
+        if (result.ExitCode != 0) throw new IOException("系统 Tailscale 未能断开，请检查 Tailscale 连接。");
     }
 
     private static async Task<(int ExitCode, string Stdout, string Stderr)> RunAsync(

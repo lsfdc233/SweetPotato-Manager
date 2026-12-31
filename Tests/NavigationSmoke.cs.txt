@@ -187,13 +187,13 @@ namespace SweetPotatoManager
             settings.CheckJava();
             Navigate("tools");
             await Until(() => ContentFrame.Content is ToolsPage { IsLoaded: true });
-            await SnapshotAsync("tools");
             var tools = (ToolsPage)ContentFrame.Content;
-            tools.CheckLayout(false);
+            await tools.CheckModules();
+            await SnapshotAsync("tools");
             RootGrid.RequestedTheme = ElementTheme.Dark;
             ResizeAndCenter(560, 780);
             await SnapshotAsync("tools-compact");
-            tools.CheckLayout(true);
+            tools.CheckLayout();
             Navigate("about");
             await Until(() => ContentFrame.Content is AboutPage { IsLoaded: true });
             await SnapshotAsync("about-compact");
@@ -407,12 +407,21 @@ namespace SweetPotatoManager.Views
 
     public sealed partial class ToolsPage
     {
-        internal void CheckLayout(bool stacked)
+        internal async Task CheckModules()
         {
-            var action = Connection.Action!;
-            var origin = action.TransformToVisual(Connection).TransformPoint(default);
-            if ((origin.Y > 48) != stacked || origin.X + action.ActualSize.X > Connection.ActualWidth)
-                throw new Exception($"Action bounds {origin} / {Connection.ActualWidth}, expected stacked={stacked}");
+            var dialog = CreateDialog();
+            var pending = dialog.ShowAsync();
+            await Task.Delay(400);
+            await Install(dialog, Path.Combine(AppEnvironment.LocalAppData, "fixture.zip"));
+            await pending;
+            CheckLayout();
+        }
+
+        internal void CheckLayout()
+        {
+            if (Cards.Children.Count != 1 || !ModuleHost.Catalog.Installed().Any(m => m.Name == "粒子烟花生成"))
+                throw new Exception("Module install failed: " + Notice.Message);
+            MainWindow.CheckBounds(this, AddModule);
         }
     }
 

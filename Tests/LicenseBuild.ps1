@@ -1,7 +1,7 @@
 #Requires -Version 7.4
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-$sources = @(git -C $root ls-files -- '*.cs' 'Tests/NavigationSmoke.cs.txt')
+$sources = @(git -C $root ls-files -- '*.cs' 'Tests/NavigationSmoke.cs.txt' 'Tests/ModuleSmoke.cs.txt')
 if ($LASTEXITCODE -or !$sources.Count) { throw 'Expected project C# sources' }
 foreach ($file in $sources) {
     $lines = Get-Content -LiteralPath (Join-Path $root $file) -TotalCount 2

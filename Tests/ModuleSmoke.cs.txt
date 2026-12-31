@@ -1,0 +1,100 @@
+// SPDX-FileCopyrightText: 2026 LiSFeDCo_ (lsfdc233)
+// SPDX-License-Identifier: GPL-3.0-only
+
+using System.Numerics;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.Graphics.Canvas;
+
+namespace SweetPotatoModule;
+
+public sealed partial class MainWindow
+{
+    private async Task Capture(string directory, string name)
+    {
+        var frame = new Microsoft.UI.Xaml.Media.Imaging.RenderTargetBitmap();
+        await frame.RenderAsync(_root);
+        using var output = File.Create(Path.Combine(directory, name + ".png"));
+        using var stream = output.AsRandomAccessStream();
+        var png = await Windows.Graphics.Imaging.BitmapEncoder.CreateAsync(Windows.Graphics.Imaging.BitmapEncoder.PngEncoderId, stream);
+        var pixels = await frame.GetPixelsAsync();
+        png.SetPixelData(Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8,
+            Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied, (uint)frame.PixelWidth, (uint)frame.PixelHeight,
+            96, 96, System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.ToArray(pixels));
+        await png.FlushAsync();
+    }
+
+    partial void StartSmoke(string directory)
+    {
+        _root.Loaded += async (_, _) =>
+        {
+            var log = Path.Combine(directory, "module-result.log");
+            try
+            {
+                await Task.Delay(600);
+                BeginEdit(_camera.Map(new(0, -4, 0)));
+                MoveTo(_camera.Map(new(1, -2, 0)));
+                MoveTo(_camera.Map(new(0, 2, 0)));
+                FinishDrag();
+                if (Objects.Single().Nodes.Count < 3) throw new Exception("Freehand path");
+                SetTool(3);
+                BeginEdit(_camera.Map(new(0, 2, 0)));
+                MoveTo(_camera.Map(new(0, 4, 0)));
+                FinishDrag();
+                var hit = Hit(_camera.Map(new(0, 3, 0)));
+                if (hit.Index != 1 || Math.Abs(hit.Ratio - .5) > .01 ||
+                    Objects[0].Nodes[^1] != Objects[1].Nodes[0]) throw new Exception("Connected line or hit test failed");
+                Switch(0);
+                SetTool(5);
+                BeginEdit(_camera.Map(new(0, 0, 0)));
+                MoveTo(_camera.Map(new(3, 3, 0)));
+                FinishDrag();
+                if (Objects.Single().Faces().Count() != 6) throw new Exception("3D drawing");
+                AddFrame();
+                SetTool(0);
+                BeginEdit(_camera.Map(Vector3.Zero));
+                MoveTo(_camera.Map(new(1, 0, 0)));
+                FinishDrag();
+                if (Vector3.Distance(Objects[0].Nodes[0], Vector3.UnitX) > .01f ||
+                    _scene.Frames[0][0].Nodes[0] != Vector3.Zero) throw new Exception("Independent vertex drag");
+                SetMode(false);
+                Reset(Scene.Example());
+                Select(0);
+                Cut(.4f);
+                if (_scene.Rise.Count != 3) throw new Exception("Split failed");
+                Switch(0);
+                Select(0);
+                Get<ComboBox>("Shape").SelectedIndex = 3;
+                Get<NumberBox>("X").Value = 7;
+                if (Selected?.Nodes[0].X != 7 || _scene.Frames[1][0].Nodes[0].X == 7) throw new Exception("Position edit");
+                if (Selected?.Shape != Form.Box || !_three) throw new Exception("Box edit");
+                await Task.Delay(300);
+                await Capture(directory, "box");
+                Get<ComboBox>("Face").SelectedIndex = 2;
+                Get<Slider>("Density").Value = 4;
+                if (Selected.Density[2] != 4) throw new Exception("Face edit");
+                AddFrame();
+                if (_scene.Frames.Count != 4) throw new Exception("Copy frame");
+                SetMode(false);
+                Reset(Scene.Example());
+                Switch(1);
+                await Task.Delay(500);
+                using var image = new CanvasRenderTarget(CanvasDevice.GetSharedDevice(), (int)_stage.ActualWidth, (int)_stage.ActualHeight, 96);
+                using (var ds = image.CreateDrawingSession()) Render(ds);
+                await image.SaveAsync(Path.Combine(directory, "stage.png"));
+                await Capture(directory, "editor");
+                SetMode(true);
+                await Task.Delay(400);
+                await Capture(directory, "editor3d");
+                Generate();
+                await Task.Delay(400);
+                if (_time <= 0 || !_timer.IsEnabled) throw new Exception("Playback stalled");
+                Pause();
+                await Task.Run(() => Export(_scene, Path.Combine(directory, "animation.png")));
+                File.WriteAllText(log, "PASS");
+            }
+            catch (Exception ex) { File.WriteAllText(log, ex.ToString()); }
+            finally { Close(); }
+        };
+    }
+}

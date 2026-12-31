@@ -20,6 +20,7 @@ try {
     'fixture' | Set-Content "$mods/long-name-for-a-local-test-mod-1.21.1-123456.jar.disabled"
     $cfg = New-Item -ItemType Directory "$profileDir/SweetPotatoClient-Manager/Data/Config" -Force
     @("clientPath: $pack", "autoCheckManager: false", "repository: http://127.0.0.1:1/fixture") | Set-Content "$cfg/config.yaml"
+    & "$PSScriptRoot/../build-module.ps1" -Smoke -Output "$profileDir/fixture.zip"
     Set-Location $src
     function Replace-FixtureSource($file,$a,$b) {
         $text = Get-Content $file -Raw
@@ -27,7 +28,8 @@ try {
         $text.Replace($a,$b) | Set-Content $file
     }
     Replace-FixtureSource Services/AppEnvironment.cs 'Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)' ('@"' + $profileDir.FullName + '"')
-    Replace-FixtureSource App.xaml.cs 'NotificationService.Initialize();' ''
+    Replace-FixtureSource App.xaml.cs 'if (!ModuleHost.IsModule) NotificationService.Initialize();' ''
+    Replace-FixtureSource ModuleHost.cs 'var error = new Window' ('File.WriteAllText(@"' + $profileDir.FullName + '/child-error.txt", ex.ToString()); Environment.Exit(2); var error = new Window')
     Replace-FixtureSource Views/BannerArtwork.cs 'HttpClient Http = new();' 'HttpClient Http = new(new SmokeImageHandler());'
     Replace-FixtureSource MainWindow.xaml.cs 'RootGrid.Loaded += MainWindow_Loaded;' 'RootGrid.Loaded += MainWindow_Loaded; RootGrid.Loaded += RunSmoke;'
     dotnet build SweetPotatoClient-Manager.csproj -c Release -r win-x64 -o "$out/"
@@ -38,4 +40,14 @@ try {
     $log
     if ($process.ExitCode -ne 0 -or $log[-1] -ne 'PASS') { throw "Smoke failed, exit code $($process.ExitCode)" }
     Write-Host "Verified clean process exit"
+    $id = '24c6e957698c46bc9334b650b26cc10e'
+    $appRoot = "$profileDir/SweetPotatoClient-Manager"
+    $module = "$appRoot/models/$id"
+    New-Item -ItemType Directory -Force "$appRoot/Config/ModuleTrust" | Out-Null
+    (Get-FileHash "$module/module.dll").Hash | Set-Content "$appRoot/Config/ModuleTrust/$id.sha256" -NoNewline
+    $child = Start-Process -FilePath "$out/SweetPotato Manager.exe" -ArgumentList '--module',$id -WindowStyle Hidden -PassThru
+    if (!$child.WaitForExit(90000)) { throw "Module timeout" }
+    if (Test-Path "$profileDir/child-error.txt") { throw (Get-Content "$profileDir/child-error.txt" -Raw) }
+    if ($child.ExitCode -ne 0 -or (Get-Content "$module/module-result.log" -Raw) -ne 'PASS') { throw 'Module smoke failed' }
+    Write-Host 'PASS module controls, keyframes, preview and APNG'
 } finally { Pop-Location }

@@ -169,6 +169,7 @@ try
     }
     await CrashTests();
     await StartupUpdateTests.Run(root, Check);
+    ModuleTests.Run(Path.Combine(root, "modules"), Check);
     LayoutAndLicenseTests.Run(Path.Combine(root, "license-catalog"), Check);
     await ContributorTests.Run(Check);
     await FileIconTests.Run(Path.Combine(root, "file-icons"), Check);

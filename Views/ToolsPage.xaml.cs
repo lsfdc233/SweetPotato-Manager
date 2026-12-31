@@ -1,434 +1,174 @@
 // SPDX-FileCopyrightText: 2026 LiSFeDCo_ (lsfdc233)
 // SPDX-License-Identifier: GPL-3.0-only
 
-using System.Diagnostics;
-using System.Net;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 using SweetPotatoManager.Services;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.Storage;
+using Windows.Storage.Pickers;
+using Windows.UI;
 
 namespace SweetPotatoManager.Views;
 
 public sealed partial class ToolsPage : Page
 {
-    private readonly ManagerContext _context;
-    private bool _proxyBusy;
-    private CancellationTokenSource? _probe;
-    private int _logRevision;
-    private bool _expanded;
-
     public ToolsPage()
     {
         InitializeComponent();
-        _context = AppServices.RequireContext();
-        Loaded += (_, _) =>
+        Loaded += async (_, _) => await Reload();
+    }
+
+    private async Task Reload()
+    {
+        try
         {
-            RefreshPage();
-            _ = RefreshProxyAsync();
+            var modules = await Task.Run(() => ModuleHost.Catalog.Installed().OrderBy(m => m.Name).ToArray());
+            Cards.Children.Clear();
+            foreach (var module in modules)
+                Cards.Children.Add(Card(module));
+            Empty.Visibility = modules.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        catch (Exception ex) { Message(ex.Message, InfoBarSeverity.Error); }
+    }
+
+    private void Message(string text, InfoBarSeverity severity)
+    {
+        Notice.Message = text;
+        Notice.Severity = severity;
+        Notice.IsOpen = true;
+    }
+
+    private Button Card(ToolModule module)
+    {
+        var layout = new Grid { CornerRadius = new CornerRadius(10), Height = 144, RequestedTheme = ElementTheme.Dark,
+            Background = new SolidColorBrush(Color.FromArgb(255, 24, 36, 60)) };
+        if (File.Exists(module.Background))
+            layout.Children.Add(new Image { Source = new BitmapImage(new Uri(module.Background)) { DecodePixelWidth = 1400 },
+                Stretch = Stretch.UniformToFill });
+        var overlay = new LinearGradientBrush { StartPoint = new(0, 0), EndPoint = new(1, 0) };
+        overlay.GradientStops.Add(new() { Color = Color.FromArgb(224, 11, 18, 38), Offset = 0 });
+        overlay.GradientStops.Add(new() { Color = Color.FromArgb(169, 13, 22, 42), Offset = .55 });
+        overlay.GradientStops.Add(new() { Color = Color.FromArgb(70, 10, 20, 40), Offset = 1 });
+        var row = new Grid { ColumnSpacing = 18, Padding = new Thickness(20, 12, 20, 12), Background = overlay };
+        row.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new());
+        row.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        var icon = new Border { Width = 64, Height = 64, CornerRadius = new CornerRadius(14),
+            Background = new SolidColorBrush(Color.FromArgb(40, 255, 255, 255)), Child = IconPack.Create("\uE7B8", 32) };
+        if (File.Exists(module.Icon))
+        {
+            var art = new Image { Margin = new Thickness(6) };
+            art.ImageFailed += (_, _) => icon.Child = IconPack.Create("\uE7B8", 32);
+            art.Source = new SvgImageSource(new Uri(module.Icon));
+            icon.Child = art;
+        }
+        row.Children.Add(icon);
+        var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 3 };
+        foreach (string line in new[] { module.Name, "版本  " + module.Version, "作者  " + module.Author, module.Description })
+        {
+            bool title = info.Children.Count == 0;
+            info.Children.Add(new TextBlock { Text = line, FontSize = title ? 20 : 13, MaxLines = 1,
+                TextTrimming = TextTrimming.CharacterEllipsis, Opacity = title ? 1 : .9,
+                Foreground = new SolidColorBrush(Microsoft.UI.Colors.White),
+                FontWeight = title ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal });
+        }
+        Grid.SetColumn(info, 1);
+        row.Children.Add(info);
+        var arrow = IconPack.Create("\uE76C", 16);
+        Grid.SetColumn(arrow, 2);
+        row.Children.Add(arrow);
+        layout.Children.Add(row);
+        var button = new Button { Padding = new Thickness(0), Content = layout, CornerRadius = new CornerRadius(10),
+            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        ToolTipService.SetToolTip(button, module.Name + "\n" + module.Description);
+        AutomationProperties.SetName(button, "打开 " + module.Name);
+        button.Click += async (_, _) =>
+        {
+            try { await ModuleHost.Launch(XamlRoot, module); }
+            catch (Exception ex) { Message(ex.Message, InfoBarSeverity.Error); }
         };
-        Unloaded += (_, _) =>
+        return button;
+    }
+
+    private async void AddClicked(object sender, RoutedEventArgs args)
+    {
+        var dialog = CreateDialog();
+        await dialog.ShowAsync();
+    }
+
+    private ContentDialog CreateDialog()
+    {
+        var grid = new Grid { ColumnSpacing = 12, RowSpacing = 12, MaxWidth = 530 };
+        grid.ColumnDefinitions.Add(new());
+        grid.ColumnDefinitions.Add(new());
+        grid.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        var dialog = new ContentDialog { Title = "添加模块", Content = grid, XamlRoot = XamlRoot, CloseButtonText = "取消" };
+        dialog.Resources["ContentDialogMaxWidth"] = 600d;
+        Button Tile(UIElement icon, string caption)
         {
-            _logRevision++;
-            _probe?.Cancel();
+            var stack = new StackPanel { Spacing = 14, HorizontalAlignment = HorizontalAlignment.Center };
+            stack.Children.Add(icon);
+            stack.Children.Add(new TextBlock { Text = caption, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center });
+            var button = new Button { Content = stack, MinHeight = 142, Padding = new Thickness(6),
+                HorizontalAlignment = HorizontalAlignment.Stretch, CornerRadius = new CornerRadius(12) };
+            AutomationProperties.SetName(button, caption);
+            grid.Children.Add(button);
+            return button;
+        }
+        var drop = Tile(IconPack.Create("\uE710", 38), "将模块.zip文件拖入");
+        var repo = Tile(new Border { CornerRadius = new CornerRadius(20), Width = 40, Height = 40,
+            Background = new SolidColorBrush(Microsoft.UI.Colors.White), Child = new Image { Margin = new Thickness(2),
+                Source = new SvgImageSource(new Uri("ms-appx:///Assets/IconPacks/Default/GitHub.svg")) } }, "预览模块仓库");
+        Grid.SetColumn(repo, 1);
+        repo.IsEnabled = false;
+        ToolTipService.SetToolTip(repo, "仓库预览尚未开放");
+        ToolTipService.SetToolTip(drop, "也可点击选择 ZIP 文件");
+        drop.AllowDrop = true;
+        drop.DragOver += (_, e) =>
+        {
+            e.AcceptedOperation = e.DataView.Contains(StandardDataFormats.StorageItems) ? DataPackageOperation.Copy : DataPackageOperation.None;
+            e.Handled = true;
         };
+        drop.Drop += async (_, e) =>
+        {
+            var deferral = e.GetDeferral();
+            try
+            {
+                var files = await e.DataView.GetStorageItemsAsync();
+                await Install(dialog, files.Count == 1 && files[0] is StorageFile file ? file.Path : "");
+            }
+            catch (Exception ex) { dialog.Hide(); Message(ex.Message, InfoBarSeverity.Error); }
+            finally { deferral.Complete(); }
+        };
+        drop.Click += async (_, _) =>
+        {
+            try
+            {
+                var picker = new FileOpenPicker { FileTypeFilter = { ".zip" } };
+                WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(AppServices.MainWindow!));
+                if (await picker.PickSingleFileAsync() is { } file) await Install(dialog, file.Path);
+            }
+            catch (Exception ex) { dialog.Hide(); Message(ex.Message, InfoBarSeverity.Error); }
+        };
+        return dialog;
     }
 
-    private void RefreshPage()
+    private async Task Install(ContentDialog dialog, string file)
     {
-        var config = ConfigStore.Current;
-        DeveloperBox.IsOn = config.DeveloperMode;
-        var client = _context.State.Client;
-        Pcl.Description = string.IsNullOrWhiteSpace(client.Path)
-            ? "没有客户端。"
-            : $"{Path.Combine(client.Path, "PCL", "config.v1.yml")}\n状态：" +
-              (client.PclReadOnly ? "只读锁定" : client.PclExists ? "已解锁" : "不存在");
-        _ = RefreshLogAsync();
-    }
-
-    private async Task RefreshLogAsync()
-    {
-        var revision = ++_logRevision;
-        var limit = _expanded ? LogTail.Expanded : LogTail.Preview;
+        dialog.Hide();
+        AddModule.IsEnabled = false;
         try
         {
-            var (text, truncated) = await Task.Run(() => LogTail.Read(AppEnvironment.LogPath, limit));
-            if (revision != _logRevision || !IsLoaded) return;
-            LogBox.Text = text.Length == 0 ? "暂无日志。" : text;
-            ExpandLog.Visibility = _expanded || truncated ? Visibility.Visible : Visibility.Collapsed;
-            ExpandLog.Content = _expanded ? "收起" : "查看更多";
+            var module = await Task.Run(() => ModuleHost.Catalog.Install(file));
+            await Reload();
+            Message("已安装 " + module.Name, InfoBarSeverity.Success);
         }
-        catch (Exception ex)
-        {
-            if (revision == _logRevision && IsLoaded) LogBox.Text = ex.Message;
-        }
-    }
-
-    private void ExpandLogClicked(object sender, RoutedEventArgs e)
-    {
-        _expanded = !_expanded;
-        _ = RefreshLogAsync();
-    }
-
-    private void DeveloperChanged(object sender, RoutedEventArgs e)
-    {
-        var enabled = DeveloperBox.IsOn;
-        if (ConfigStore.Current.DeveloperMode == enabled) return;
-        ConfigStore.Update(c => c.DeveloperMode = enabled);
-    }
-
-    private void UnlockClicked(object sender, RoutedEventArgs e) => _context.TogglePcl(false);
-    private void LockClicked(object sender, RoutedEventArgs e) => _context.TogglePcl(true);
-    private void RefreshClicked(object sender, RoutedEventArgs e)
-    {
-        RefreshPage();
-        _ = RefreshProxyAsync();
-    }
-    private void RefreshLogClicked(object sender, RoutedEventArgs e) => _ = RefreshLogAsync();
-
-    private async Task RefreshProxyAsync()
-    {
-        if (_proxyBusy || !IsLoaded) return;
-        _probe?.Cancel();
-        using var probe = _probe = new CancellationTokenSource();
-        var token = probe.Token;
-        try
-        {
-            var config = ConfigStore.Current;
-            ProxyServer.Description = "Headscale：" + config.ProxyLoginServer;
-            var status = await Task.Run(() => _context.Tailscale.GetStatusAsync(token), token);
-            if (token.IsCancellationRequested || !IsLoaded || _proxyBusy) return;
-            ApplyProxyStatus(status);
-            if (_context.OwnsLaunchProxy) ProxyEnableButton.Content = "接管本次自动代理";
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        catch (Exception ex)
-        {
-            if (!token.IsCancellationRequested && IsLoaded)
-                SetProxyInfo(InfoBarSeverity.Warning, "读取代理状态失败：" + ex.Message);
-        }
-        finally { if (_probe == probe) _probe = null; }
-    }
-
-    private void ApplyProxyStatus(TailscaleStatus status)
-    {
-        var config = ConfigStore.Current;
-        ProxyInstallButton.Visibility = status.Installed ? Visibility.Collapsed : Visibility.Visible;
-        if (!status.Installed || !status.ServiceAvailable || config.ProxyPreferEmbedded)
-        {
-            var embedded = EmbeddedScaleService.Available;
-            Connection.Header = embedded ? "内嵌轻量客户端" : "缺少内嵌客户端";
-            Connection.Description = embedded ? "使用内嵌 tsnet 客户端" : "缺少内嵌客户端 Assets/spcm-tsnet.exe";
-            ProxyHeroText.Text = embedded ? "内嵌轻量 tsnet · 无需安装 Tailscale" : "缺少内嵌轻量客户端";
-            ProxyEnableButton.Content = "开启内嵌客户端代理";
-            ProxyEnableButton.IsEnabled = embedded && !_proxyBusy;
-            ProxyDisableButton.IsEnabled = !_proxyBusy && (_context.EmbeddedProxy != null || config.ProxyEnabled);
-            return;
-        }
-        var sameServer = TailscaleService.IsSameLoginServer(status.ControlUrl, config.ProxyLoginServer);
-        if (status.Connected)
-        {
-            Connection.Header = config.ProxyEnabled ? "已开启" : "已连接";
-            Connection.Description = $"{status.HostName} · {status.FirstAddress}" +
-                                   (sameServer ? " · 已连接" : " · 控制服务器不匹配");
-            ProxyHeroText.Text = $"Tailscale {status.Version} · {status.BackendState}" +
-                                 (sameServer ? " · Headscale 已连接" : "");
-            ProxyEnableButton.Content = sameServer ? "重新检查并开启代理" : "切换到目标 Headscale";
-            ProxyEnableButton.IsEnabled = !_proxyBusy;
-            ProxyDisableButton.IsEnabled = !_proxyBusy;
-            return;
-        }
-        Connection.Header = string.IsNullOrWhiteSpace(status.BackendState) ? "未连接" : status.BackendState;
-        Connection.Description = string.IsNullOrWhiteSpace(status.ControlUrl) ? "未连接" : status.ControlUrl;
-        ProxyHeroText.Text = $"Tailscale {status.Version} · 当前未连接";
-        ProxyEnableButton.Content = "开启客户端代理";
-        ProxyEnableButton.IsEnabled = !_proxyBusy;
-        ProxyDisableButton.IsEnabled = !_proxyBusy;
-    }
-
-    private void SetProxyInfo(InfoBarSeverity severity, string message)
-    {
-        ToolsInfo.Severity = severity;
-        ToolsInfo.Message = message;
-        ToolsInfo.IsOpen = true;
-    }
-
-    private async void ProxyEnableClicked(object sender, RoutedEventArgs e)
-    {
-        if (_proxyBusy) return;
-        _proxyBusy = true;
-        ProxyEnableButton.IsEnabled = false;
-        ProxyDisableButton.IsEnabled = false;
-        TailscaleLoginAttempt? attempt = null;
-        var tookOver = await _context.BeginManualProxyAsync();
-        try
-        {
-            if (tookOver)
-            {
-                SetProxyInfo(InfoBarSeverity.Success, "已接管自动连接，退出游戏时将保持连接。");
-                return;
-            }
-            var config = ConfigStore.Current;
-            SetProxyInfo(InfoBarSeverity.Informational, "正在检查本机 Tailscale 客户端…");
-            var status = await _context.Tailscale.GetStatusAsync();
-            if (!status.Installed || !status.ServiceAvailable || config.ProxyPreferEmbedded)
-            {
-                await EnableEmbeddedProxyAsync();
-                return;
-            }
-
-            if (!(status.Connected && TailscaleService.IsSameLoginServer(status.ControlUrl, config.ProxyLoginServer)))
-            {
-                SetProxyInfo(InfoBarSeverity.Informational, "正在通过官方 Tailscale 客户端发起 Headscale 登录…");
-                attempt = _context.Tailscale.StartLogin(config.ProxyLoginServer);
-                var authId = await attempt.WaitForAuthIdAsync(TimeSpan.FromSeconds(40));
-                if (string.IsNullOrWhiteSpace(authId))
-                {
-                    status = await _context.Tailscale.GetStatusAsync();
-                    if (!(status.Connected && TailscaleService.IsSameLoginServer(status.ControlUrl, config.ProxyLoginServer)))
-                    {
-                        var output = attempt.Output.Trim();
-                        if (output.Length > 600) output = output[^600..];
-                        SetProxyInfo(InfoBarSeverity.Error, "Tailscale 未返回注册 auth-id。" +
-                                                          (string.IsNullOrWhiteSpace(output) ? "" : " 输出：" + output));
-                        return;
-                    }
-                }
-                else
-                {
-                    SetProxyInfo(InfoBarSeverity.Informational, "已取得设备注册请求，正在由登录服务器核验 Cookie 并调用 Headscale…");
-                    var result = await _context.RegisterProxyAsync(authId);
-                    if (!result.Ok && (result.Status == "cookie_expired" || result.ReloginRequired))
-                    {
-                        SetProxyInfo(InfoBarSeverity.Warning, "登录 Cookie 已过期，正在重新登录后重试设备注册…");
-                        if (AppServices.MainWindow is MainWindow window) await window.ReconnectServerAsync();
-                        result = await _context.RegisterProxyAsync(authId);
-                    }
-                    if (!result.Ok)
-                    {
-                        SetProxyInfo(InfoBarSeverity.Error, "Headscale 注册失败：" +
-                                                             (string.IsNullOrWhiteSpace(result.Message) ? result.Reason : result.Message));
-                        return;
-                    }
-                    SetProxyInfo(InfoBarSeverity.Informational,
-                        $"Headscale 已注册用户 {result.UserName}" + (result.UserCreated ? "（新建）" : "（已存在）") + "，等待 Tailscale 连接完成…");
-                }
-            }
-
-            for (var i = 0; i < 45; i++)
-            {
-                status = await _context.Tailscale.GetStatusAsync();
-                if (status.Connected && TailscaleService.IsSameLoginServer(status.ControlUrl, config.ProxyLoginServer)) break;
-                await Task.Delay(1000);
-            }
-            if (!status.Connected)
-            {
-                SetProxyInfo(InfoBarSeverity.Warning, "Tailscale 尚未完成连接，请查看 Tailscale 窗口或稍后刷新状态。");
-                return;
-            }
-            if (!TailscaleService.IsSameLoginServer(status.ControlUrl, config.ProxyLoginServer))
-            {
-                SetProxyInfo(InfoBarSeverity.Warning, "Tailscale 已连接，但控制服务器不是 " + config.ProxyLoginServer + "。");
-                return;
-            }
-
-            _context.EmbeddedProxy?.Dispose();
-            _context.EmbeddedProxy = null;
-            SetProxyInfo(InfoBarSeverity.Informational, $"Tailscale 已连接，正在验证 {AppInfo.ProxyCheckTarget} 可连接…");
-            if (!await ProxyConnectivity.WaitTcpAsync(AppInfo.ProxyCheckTarget, TimeSpan.FromSeconds(20)))
-            {
-                SetProxyInfo(InfoBarSeverity.Error, $"Tailscale 已连接，但 {AppInfo.ProxyCheckTarget} 不可连接。");
-                return;
-            }
-            ConfigStore.Update(c => c.ProxyEnabled = true);
-            var final = await _context.Tailscale.GetStatusAsync();
-            SetProxyInfo(InfoBarSeverity.Success,
-                $"客户端代理已开启：{final.HostName} · {final.FirstAddress} · {AppInfo.ProxyCheckTarget} 可连接");
-            _context.AddLog($"客户端代理已开启：{final.HostName} / {final.FirstAddress} / Headscale={config.ProxyLoginServer}");
-        }
-        catch (Exception ex)
-        {
-            SetProxyInfo(InfoBarSeverity.Error, "客户端代理失败：" + ex.Message);
-            _context.AddLog("客户端代理失败：" + ex.Message);
-        }
-        finally
-        {
-            attempt?.Dispose();
-            _context.EndManualProxy();
-            _proxyBusy = false;
-            await RefreshProxyAsync();
-        }
-    }
-
-    private async Task EnableEmbeddedProxyAsync()
-    {
-        if (!EmbeddedScaleService.Available)
-        {
-            SetProxyInfo(InfoBarSeverity.Warning, "Manager 安装目录缺少内嵌轻量客户端 Assets/spcm-tsnet.exe，请重新安装 Manager。");
-            return;
-        }
-        var config = ConfigStore.Current;
-        var expected = EmbeddedScaleService.ExpectedRelays(config.ProxyEmbeddedRelays);
-        if (expected <= 0)
-        {
-            SetProxyInfo(InfoBarSeverity.Warning, "代理转发端口配置无效：" + config.ProxyEmbeddedRelays);
-            return;
-        }
-        if (string.IsNullOrWhiteSpace(config.PlayerName))
-        {
-            SetProxyInfo(InfoBarSeverity.Warning, "请先在首页选择玩家档案。");
-            return;
-        }
-        var bindIp = string.IsNullOrWhiteSpace(config.ProxyEmbeddedBindIp) ? config.ProxyDnsIp : config.ProxyEmbeddedBindIp;
-        if (!IPAddress.TryParse(bindIp, out var bindAddress))
-        {
-            SetProxyInfo(InfoBarSeverity.Warning, "内嵌代理监听地址无效：" + bindIp);
-            return;
-        }
-        var aliasNeeded = !IPAddress.IsLoopback(bindAddress);
-        var aliasAdded = false;
-        var keepAlias = false;
-        _context.EmbeddedProxy?.Dispose();
-        _context.EmbeddedProxy = null;
-        EmbeddedScaleAttempt? attempt = null;
-        try
-        {
-            if (aliasNeeded)
-            {
-                SetProxyInfo(InfoBarSeverity.Informational, $"正在为内嵌隧道添加本地回环地址 {bindIp}（可能弹出 UAC）…");
-                var alias = await NetworkAliasService.EnsureAsync(bindIp, true);
-                if (alias.Created) _context.ManualProxyAlias = bindIp;
-                if (!alias.Applied)
-                {
-                    SetProxyInfo(InfoBarSeverity.Error, "无法建立本机 " + bindIp + "：" + alias.Message);
-                    return;
-                }
-                aliasAdded = alias.Created;
-            }
-            SetProxyInfo(InfoBarSeverity.Informational, "正在启动内嵌轻量 tsnet 用户态客户端…");
-            attempt = _context.EmbeddedScale.Start(config.PlayerName, config.ProxyLoginServer,
-                config.ProxyEmbeddedRelays, config.ProxyDnsIp, bindIp);
-            var (authId, readyIp) = await attempt.WaitForStartAsync(TimeSpan.FromSeconds(45));
-            if (authId == null && readyIp == null)
-            {
-                var output = attempt.Output.Trim();
-                if (output.Length > 700) output = output[^700..];
-                SetProxyInfo(InfoBarSeverity.Error, "内嵌客户端未返回登录请求或就绪状态。" + (output.Length > 0 ? " " + output : ""));
-                return;
-            }
-            if (authId != null)
-            {
-                SetProxyInfo(InfoBarSeverity.Informational, "内嵌客户端已取得设备注册请求，正在由登录服务器核验 Cookie 并调用 Headscale…");
-                var result = await _context.RegisterProxyAsync(authId);
-                if (!result.Ok && (result.Status == "cookie_expired" || result.ReloginRequired))
-                {
-                    SetProxyInfo(InfoBarSeverity.Warning, "登录 Cookie 已过期，正在重新登录后重试设备注册…");
-                    if (AppServices.MainWindow is MainWindow window) await window.ReconnectServerAsync();
-                    result = await _context.RegisterProxyAsync(authId);
-                }
-                if (!result.Ok)
-                {
-                    SetProxyInfo(InfoBarSeverity.Error, "Headscale 注册失败：" +
-                                                         (string.IsNullOrWhiteSpace(result.Message) ? result.Reason : result.Message));
-                    return;
-                }
-                SetProxyInfo(InfoBarSeverity.Informational,
-                    $"Headscale 已注册用户 {result.UserName}" + (result.UserCreated ? "（新建）" : "（已存在）") + "，等待内嵌客户端连接…");
-                readyIp = await attempt.WaitForReadyAsync(TimeSpan.FromSeconds(90));
-            }
-            if (string.IsNullOrWhiteSpace(readyIp))
-            {
-                SetProxyInfo(InfoBarSeverity.Error, "内嵌客户端尚未连接 Headscale。");
-                return;
-            }
-            if (!await attempt.WaitForRelaysAsync(TimeSpan.FromSeconds(12)))
-            {
-                SetProxyInfo(InfoBarSeverity.Error,
-                    $"内嵌客户端已连接，但本地转发端口未全部就绪（需要 {expected} 个，{attempt.RelaySnapshot}）。请检查端口占用或 proxyEmbeddedRelays。");
-                return;
-            }
-
-            var current = ConfigStore.Current;
-            SetProxyInfo(InfoBarSeverity.Informational, $"内嵌客户端已连接，正在验证 {AppInfo.ProxyCheckTarget} 可连接…");
-            if (!await attempt.WaitForProbeAsync(TimeSpan.FromSeconds(25)))
-            {
-                var detail = string.IsNullOrWhiteSpace(attempt.ProbeError) ? "" : "（" + attempt.ProbeError + "）";
-                SetProxyInfo(InfoBarSeverity.Error,
-                    $"内嵌客户端已连接，但 {AppInfo.ProxyCheckTarget} 不可连接{detail}。");
-                return;
-            }
-            _context.EmbeddedProxy = attempt;
-            attempt = null;
-            keepAlias = true;
-            ConfigStore.Update(c => c.ProxyEnabled = true);
-            SetProxyInfo(InfoBarSeverity.Success,
-                $"内嵌客户端代理已开启：{readyIp} · 本机 {AppInfo.ProxyCheckTarget} 可连接 · 转发 {current.ProxyEmbeddedRelays}");
-            _context.AddLog($"内嵌客户端代理已开启：{readyIp} / Headscale={current.ProxyLoginServer} / relays={current.ProxyEmbeddedRelays}");
-        }
-        finally
-        {
-            attempt?.Dispose();
-            if (aliasAdded && !keepAlias && (await NetworkAliasService.EnsureAsync(bindIp, false)).Applied)
-                _context.ManualProxyAlias = null;
-        }
-    }
-
-    private async void ProxyDisableClicked(object sender, RoutedEventArgs e)
-    {
-        if (_proxyBusy) return;
-        _proxyBusy = true;
-        await _context.BeginManualProxyAsync();
-        try
-        {
-            var hadEmbedded = _context.EmbeddedProxy != null;
-            _context.EmbeddedProxy?.Dispose();
-            _context.EmbeddedProxy = null;
-            ConfigStore.Update(c => c.ProxyEnabled = false);
-            var aliasMessage = "";
-            if (_context.ManualProxyAlias is { } ownedAlias && NetworkAliasService.IsLoopbackAssigned(ownedAlias))
-            {
-                var alias = await NetworkAliasService.EnsureAsync(ownedAlias, false);
-                if (alias.Applied) _context.ManualProxyAlias = null;
-                if (!alias.Applied) aliasMessage = "；" + alias.Message;
-            }
-            SetProxyInfo(aliasMessage.Length == 0 ? InfoBarSeverity.Success : InfoBarSeverity.Warning,
-                hadEmbedded ? "内嵌客户端已停止，隧道已关闭。" + aliasMessage : "客户端代理已关闭，Tailscale 连接保持不变。");
-            _context.AddLog("客户端代理关闭：" + (hadEmbedded ? "内嵌客户端" : "系统 Tailscale"));
-        }
-        catch (Exception ex)
-        {
-            SetProxyInfo(InfoBarSeverity.Error, ex.Message);
-        }
-        finally
-        {
-            _context.EndManualProxy();
-            _proxyBusy = false;
-            await RefreshProxyAsync();
-        }
-    }
-
-    private void ProxyInstallClicked(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            Process.Start(new ProcessStartInfo(TailscaleService.DownloadUrl.AbsoluteUri) { UseShellExecute = true });
-        }
-        catch (Exception ex)
-        {
-            SetProxyInfo(InfoBarSeverity.Warning, "无法打开 Tailscale 下载页：" + ex.Message);
-        }
-    }
-
-    private void OpenFolderClicked(object sender, RoutedEventArgs e)
-    {
-        var path = _context.State.ClientPath;
-        if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path)) return;
-        try
-        {
-            Process.Start(new ProcessStartInfo("explorer.exe", path) { UseShellExecute = true });
-        }
-        catch
-        {
-            // 忽略
-        }
+        catch (Exception ex) { Message(ex.Message, InfoBarSeverity.Error); }
+        finally { AddModule.IsEnabled = true; }
     }
 }

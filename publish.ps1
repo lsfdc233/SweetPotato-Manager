@@ -16,7 +16,7 @@ $paths = Get-ChildItem -LiteralPath $Target -Force -Recurse | ForEach-Object { [
 if ($paths -match '(^|[\\/])(Data|Config|signing|proxy|temp|错误报告|crash-reports|output|Other Projects)([\\/]|$)|\.(pfx|key|log|yaml|tmp)$|(^|[\\/])(home|account)\.json$') {
     throw 'Local data found in staging directory'
 }
-foreach ($name in 'LICENSE','NOTICE','ACKNOWLEDGEMENTS.md','licenses/repositories.json','Views/LicenseWindow.xbf','App.xbf','MainWindow.xbf','Views/LaunchPage.xbf','Views/CrashPage.xbf','Views/ManagerUpdateWindow.xbf','Markdig.dll','legal/Markdig.LICENSE.txt','SweetPotato Manager.exe','Recovery.exe') {
+foreach ($name in 'LICENSE','NOTICE','ACKNOWLEDGEMENTS.md','licenses/repositories.json','Views/LicenseWindow.xbf','Views/ToolsPage.xbf','Microsoft.Graphics.Canvas.dll','Microsoft.Graphics.Canvas.Interop.dll','Assets/IconPacks/Default/GitHub.svg','App.xbf','MainWindow.xbf','Views/LaunchPage.xbf','Views/CrashPage.xbf','Views/ManagerUpdateWindow.xbf','Markdig.dll','legal/Markdig.LICENSE.txt','SweetPotato Manager.exe','Recovery.exe') {
     if (!(Test-Path -LiteralPath (Join-Path $Target $name))) { throw "Missing $name" }
 }
 if ($Zip) {
